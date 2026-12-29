@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a0d0b">
+<meta name="description" content="A fan dedication to EverQuest Online Adventures: its history and dates, where to play it again, the communities and archives that kept it alive, and a free companion app. Unofficial and not for profit.">
+<meta property="og:title" content="EQOA: a fan dedication | Malfunction Labs">
+<meta property="og:description" content="A fan dedication to EverQuest Online Adventures: history, dates, where to play it again, and a free companion app. Unofficial, not for profit.">
+<meta property="og:url" content="https://eqoa.malfunctionlabs.com/">
+<link rel="icon" href="media/eqoa/icon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="256x256" href="media/eqoa/icon.png">
+<link rel="apple-touch-icon" href="media/eqoa/icon.png">
+<title>EQOA: a fan dedication | Malfunction Labs</title>
+<link rel="canonical" href="https://eqoa.malfunctionlabs.com/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Barlow:wght@400;600;700&display=swap">
+<style>
+/* EQOA Companion: compass gold on deep red and night. Mobile first. */
+:root{--night:#150a09;--night2:#241210;--red:#8f1d19;--gold:#f0c35a;--goldd:#a8741c;--ink:#f7eddc;--mute:#cdb99a;--steel:#aeb8c8;
+  --head:"Bowlby One","Arial Black",Impact,sans-serif;--body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--night);color:var(--ink);font:400 1.06rem/1.6 var(--body)}
+img{max-width:100%;height:auto}
+a{color:var(--gold);font-weight:700}
+a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+h1,h2{margin:0;font-family:var(--head);font-weight:400;line-height:1.05;text-wrap:balance}
+h3{margin:0 0 6px;font:700 1.12rem/1.2 var(--body);color:var(--gold)}
+p{margin:0}
+.top{background:#0c0605;border-bottom:3px solid var(--red)}
+.top .wrap{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding-block:10px}
+.top .ml{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font:700 .8rem/1 var(--body);letter-spacing:.14em;margin-right:auto}
+.top .ml img{width:28px;height:28px}
+.top nav{display:flex;gap:14px;flex-wrap:wrap}
+.top nav a{color:var(--gold);text-decoration:none;font:700 .82rem/1 var(--body);letter-spacing:.08em;text-transform:uppercase}
+.hero{background:radial-gradient(ellipse at 50% 0,#4a1512 0,var(--night) 70%);padding:56px 0 44px;text-align:center}
+.hero img.app{width:128px;height:128px;margin:0 auto 14px;display:block}
+.hero h1{font-size:clamp(2rem,6.5vw,3.6rem);color:var(--gold);text-shadow:0 3px 0 #000}
+.hero .tag{margin:14px auto 0;max-width:36rem;color:var(--ink);font-size:1.15rem}
+.hero .by{margin-top:6px;color:var(--mute);font-size:.95rem}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:26px}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:10px 20px;border:2px solid var(--gold);background:var(--gold);color:var(--night);font:400 1rem/1 var(--head);text-decoration:none;border-radius:4px;cursor:pointer}
+.btn:hover{background:var(--ink);border-color:var(--ink)}
+.btn.alt{background:transparent;color:var(--gold)}
+.btn.alt:hover{background:var(--gold);color:var(--night)}
+.btn[aria-disabled=true]{opacity:.55;cursor:not-allowed;pointer-events:none}
+.soon{margin-top:10px;color:var(--mute);font-size:.92rem}
+section{padding:46px 0}
+section h2{font-size:clamp(1.5rem,4.5vw,2.2rem);color:var(--gold);margin-bottom:18px}
+.alt-bg{background:var(--night2)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.card{background:#1c0f0d;border:1px solid #4b2a20;border-left:4px solid var(--goldd);border-radius:6px;padding:16px 18px}
+.card p{color:var(--ink);font-size:1rem}
+.shots{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+figure{margin:0}
+figure img,.ph{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border:2px solid #4b2a20;border-radius:6px;background:#120808}
+.ph{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:.95rem;text-align:center;padding:12px}
+figcaption{margin-top:6px;color:var(--mute);font-size:.92rem}
+ol.steps{margin:0;padding-left:1.3em}
+ol.steps li{margin:0 0 10px}
+.need{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.need li{padding-left:1.4em;position:relative}
+.need li::before{content:"\2713";position:absolute;left:0;color:var(--gold);font-weight:700}
+details{background:#1c0f0d;border:1px solid #4b2a20;border-radius:6px;padding:12px 16px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;color:var(--gold)}
+details p{margin-top:8px}
+details .tl{margin-top:16px}
+.hist>summary{font-size:1.12rem;min-height:28px}
+#faq h3{margin:26px 0 12px}
+.notice{border:2px solid var(--goldd);border-radius:6px;padding:16px 18px;background:#1c0f0d}
+.notice p+p{margin-top:8px}
+.tl{list-style:none;margin:0;padding:0 0 0 18px;border-left:3px solid var(--goldd)}
+.tl li{position:relative;margin:0 0 18px;padding-left:16px}
+.tl li::before{content:"";position:absolute;left:-27px;top:.55em;width:13px;height:13px;border-radius:50%;background:var(--gold);border:3px solid var(--night)}
+.tl time{display:block;font:700 .85rem/1.2 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.tl b{color:var(--ink)}
+.tl small{display:block;color:var(--mute);margin-top:2px}
+.links{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.links a.lk{display:block;background:#1c0f0d;border:1px solid #4b2a20;border-left:4px solid var(--red);border-radius:6px;padding:14px 16px;text-decoration:none;color:var(--ink);font-weight:400}
+.links a.lk:hover{border-left-color:var(--gold)}
+.links a.lk strong{display:block;color:var(--gold);font-size:1.05rem;margin-bottom:2px}
+.links a.lk span{color:var(--mute);font-size:.95rem}
+.lead{max-width:46rem;font-size:1.12rem}
+.lead+.lead{margin-top:12px}
+.sub{color:var(--mute);margin:-8px 0 18px}
+.notes{max-width:46rem;margin:0 0 28px}
+.notes h3{margin-bottom:10px}
+.notes small{color:var(--mute);font-weight:400;font-size:.9rem;margin-left:6px}
+.notes h4{margin:16px 0 0;font:700 1rem/1.3 var(--body);color:var(--gold)}
+.notes ul{margin:6px 0 0;padding-left:1.2em}
+.notes li{margin:0 0 4px}
+.foot{background:#0c0605;border-top:3px solid var(--red);padding:22px 0;color:var(--mute);font-size:.92rem}
+.foot .wrap{display:flex;gap:8px 18px;flex-wrap:wrap}
+.foot small{flex-basis:100%;line-height:1.5}
+/* links as boxes you press: menu, main buttons, link cards, footer */
+.btn,.top nav a,.links a.lk,.foot a,.bx{border:2px solid #0a0403;border-radius:3px;background:linear-gradient(#6b2620,#3d1512 55%,#2a0d0b);color:var(--ink);text-decoration:none;box-shadow:inset 0 2px 0 rgba(255,225,190,.24),inset 2px 0 0 rgba(255,225,190,.1),inset 0 -3px 0 rgba(0,0,0,.42),0 3px 6px rgba(0,0,0,.5);transition:filter .12s}
+.top nav{gap:8px}
+.top nav a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;color:var(--ink);text-shadow:0 1px 2px #000}
+.foot a,.bx{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;font-weight:700;text-shadow:0 1px 2px #000}
+.btn,.top nav a.go{background:linear-gradient(#ffe09a,#e3a63c 50%,#b87a20);color:#1c0c06;text-shadow:none;box-shadow:inset 0 2px 0 rgba(255,255,255,.5),inset 2px 0 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(80,40,0,.4),0 3px 6px rgba(0,0,0,.5)}
+.btn.alt{border-color:#0a0403;background:linear-gradient(#6b2620,#3d1512 55%,#2a0d0b);color:var(--ink);text-shadow:0 1px 2px #000;box-shadow:inset 0 2px 0 rgba(255,225,190,.24),inset 2px 0 0 rgba(255,225,190,.1),inset 0 -3px 0 rgba(0,0,0,.42),0 3px 6px rgba(0,0,0,.5)}
+.links a.lk{border:2px solid #0a0403}
+.links a.lk span{color:#e2d0b4}
+.btn:hover,.btn.alt:hover,.top nav a:hover,.links a.lk:hover,.foot a:hover,.bx:hover{border-color:var(--gold);filter:brightness(1.18)}
+.btn:hover{color:#1c0c06}.btn.alt:hover{background:linear-gradient(#6b2620,#3d1512 55%,#2a0d0b);color:var(--ink)}
+.btn:active,.top nav a:active,.links a.lk:active,.foot a:active,.bx:active{transform:translateY(2px);filter:brightness(.88);box-shadow:inset 0 3px 7px rgba(0,0,0,.75)}
+.foot .wrap{gap:10px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="ml" href="https://malfunctionlabs.com/"><img src="malfunction-labs-logo.png" alt="" width="28" height="28">MALFUNCTION LABS</a>
+  <nav aria-label="Page"><a href="#story">The story</a><a href="#timeline">History</a><a href="#play">Play it</a><a href="#community">Community</a><a class="go" href="#app">Companion app</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></nav>
+</div></header>
+
+<main>
+<div class="hero"><div class="wrap">
+  <img class="app" src="media/eqoa/icon.png" alt="EQOA Companion App icon: a compass rose with a sword, set in a gear" width="128" height="128">
+  <h1>EverQuest Online Adventures</h1>
+  <p class="tag">A fan dedication. The first big online adventure many of us ever had on a console, and the people who refused to let Tunaria go dark.</p>
+  <p class="by">By Malfunction Labs&trade;. Unofficial, free, and not for profit.</p>
+  <div class="cta">
+    <a class="btn" href="#play">Play it again</a>
+    <a class="btn alt" href="#timeline">Read the history</a>
+    <a class="btn alt" href="#app">Get the companion app</a>
+  </div>
+</div></div>
+
+<section id="story"><div class="wrap">
+  <h2>Why this page exists</h2>
+  <p class="lead">EverQuest Online Adventures came out on the PlayStation 2 in 2003, in the days of a network adaptor and a memory card. Sony Online Entertainment switched its servers off on March 29, 2012. A lot of us never stopped thinking about the roads, the camps, the music and the people we met there.</p>
+  <p class="lead">Since then, fans have rebuilt it. They worked out the network protocol, read the game&rsquo;s world files, wrote new servers, drew maps and kept the Discords going. This page is a thank-you to them, and a way to find your way back in.</p>
+  <p class="lead">Malfunction Labs makes this page and the companion app below for the love of the game. There is no ad, no shop and no money in any of it, in the same spirit as the revival itself.</p>
+</div></section>
+
+<section class="alt-bg" id="timeline"><div class="wrap">
+  <h2>History</h2>
+  <p class="sub">Dates from the sources linked on each line. Where sources disagree, it says so.</p>
+  <details class="hist" id="history"><summary>The timeline, from the 2002 beta to today</summary>
+  <ol class="tl">
+    <li><time>September 2002</time><b>Public beta sign-up opens.</b> Sony announced the first phase of public beta for September 2002, for players with a PS2, network adaptor, an 8 MB memory card and a Station account. <small><a href="https://archive.rpgamer.com/news/Q3-2002/091302e.html" target="_blank" rel="noopener noreferrer">RPGamer, 2002</a> &middot; <a href="https://www.gamespot.com/articles/enter-everquest-adventures-beta/1100-2879017/" target="_blank" rel="noopener noreferrer">GameSpot</a></small></li>
+    <li><time>September to November 2002</time><b>The public beta builds.</b> Preservation wiki Hidden Palace lists beta builds dated September 18, October 18 and November 17, 2002 (the last is &ldquo;Public Beta Volume 3.0&rdquo;).</li>
+    <li><time>February 11, 2003</time><b>EverQuest Online Adventures launches in North America</b> on the PlayStation 2, developed and published by Sony Online Entertainment. <small><a href="https://en.wikipedia.org/wiki/EverQuest_Online_Adventures" target="_blank" rel="noopener noreferrer">Wikipedia</a></small></li>
+    <li><time>October 24, 2003</time><b>Europe (PAL) release.</b> <small>Same source.</small></li>
+    <li><time>November 2003</time><b>Frontiers, the expansion.</b> It added the Ogre race and the Alchemist class and raised the level cap. Wikipedia gives North America as November 18, 2003; some sources say the 17th. It was not released in Europe, per the Sandstorm server&rsquo;s author. <small><a href="https://en.wikipedia.org/wiki/EverQuest_Online_Adventures" target="_blank" rel="noopener noreferrer">Wikipedia</a> &middot; <a href="https://eqoa.live/story.html" target="_blank" rel="noopener noreferrer">eqoa.live</a></small></li>
+    <li><time>March 3, 2012</time><b>&ldquo;It&rsquo;s Time to Bid a Fond Farewell.&rdquo;</b> Sony posts the shutdown notice. <small><a href="https://web.archive.org/web/20120303032539/http://everquestonlineadventures.station.sony.com/news_story.vm?id=67961" target="_blank" rel="noopener noreferrer">Archived copy</a></small></li>
+    <li><time>March 29, 2012</time><b>The official servers close</b>, after nine years.</li>
+    <li><time>December 2020 &ndash; January 2021</time><b>The revival.</b> Fans get the PS2 client talking to home-made servers on an emulator, join the EQOA Revival Discord and work out the protocol. On January 25, 2021 the Sandstorm server opens to the public, which its author describes as the first open server since the shutdown. <small><a href="https://eqoa.live/story.html" target="_blank" rel="noopener noreferrer">The story so far, by Sandstorm&rsquo;s author</a></small></li>
+    <li><time>June 2024</time><b>The Sandstorm Discord launches</b> and grows into a busy EQOA hub. <small><a href="https://eqoa.live/" target="_blank" rel="noopener noreferrer">eqoa.live</a></small></li>
+    <li><time>December 22, 2026</time><b>EQOA Classic opens its Live Server, Slagbreath.</b> Free, fan-run, with the game as it was, plus a second server with new things added. <small><a href="https://eqoaclassic.com/" target="_blank" rel="noopener noreferrer">eqoaclassic.com</a></small></li>
+  </ol>
+  </details>
+</div></section>
+
+<section id="play"><div class="wrap">
+  <h2>Play it again</h2>
+  <p class="sub">The revival projects are run by volunteers. Check each one&rsquo;s own site for what you need; EQOA Classic asks you to bring your own lawfully obtained Frontiers disc.</p>
+  <div class="links">
+    <a class="lk" href="https://eqoaclassic.com/" target="_blank" rel="noopener noreferrer"><strong>EQOA Classic</strong><span>eqoaclassic.com. Two servers, play in a browser, on a computer, a phone or a PS2. Free, no ads, no shop.</span></a>
+    <a class="lk" href="https://eqoaclassic.com/eqoa/play/" target="_blank" rel="noopener noreferrer"><strong>Play in your browser</strong><span>Straight to EQOA Classic&rsquo;s browser client.</span></a>
+    <a class="lk" href="https://eqoa.live/" target="_blank" rel="noopener noreferrer"><strong>Sandstorm</strong><span>eqoa.live. The server that opened the doors again in January 2021.</span></a>
+    <a class="lk" href="https://github.com/DabDavis" target="_blank" rel="noopener noreferrer"><strong>The open source code</strong><span>The EQOA Classic server and client code, shared by its makers.</span></a>
+  </div>
+</div></section>
+
+<section class="alt-bg" id="community"><div class="wrap">
+  <h2>Community, wikis and archives</h2>
+  <div class="links">
+    <a class="lk" href="https://discord.gg/CST65ZJvdr" target="_blank" rel="noopener noreferrer"><strong>Our Discord (Malfunction Labs)</strong><span>Home of the Compendium and the companion app. The EQOA Tavern voice channel is open to everyone.</span></a>
+    <a class="lk" href="https://discord.gg/VRUtzYrs89" target="_blank" rel="noopener noreferrer"><strong>EQOA Classic Discord</strong><span>The game server&rsquo;s own community, run by the eqoaclassic.com team.</span></a>
+    <a class="lk" href="https://discord.gg/HD6KR3jmDv" target="_blank" rel="noopener noreferrer"><strong>Sandstorm Discord</strong><span>Launched in June 2024.</span></a>
+    <a class="lk" href="https://eqoa.fandom.com/wiki/Everquest_Online_Adventures_Wiki" target="_blank" rel="noopener noreferrer"><strong>EQOA Wiki</strong><span>The community wiki on Fandom: races, classes, zones, quests.</span></a>
+    <a class="lk" href="https://www.projectreturnhome.com/" target="_blank" rel="noopener noreferrer"><strong>Project: Return Home</strong><span>Keeps the old official site&rsquo;s lore and class and race pages (rebuilt from the Wayback Machine), the Prima strategy guide and the old maps.</span></a>
+    <a class="lk" href="https://web.archive.org/web/20120303032539/http://everquestonlineadventures.station.sony.com/" target="_blank" rel="noopener noreferrer"><strong>The official site, archived</strong><span>The Wayback Machine&rsquo;s copy of Sony&rsquo;s EQOA site from March 2012.</span></a>
+    <a class="lk" href="https://en.wikipedia.org/wiki/EverQuest_Online_Adventures" target="_blank" rel="noopener noreferrer"><strong>Wikipedia</strong><span>The game&rsquo;s history, release dates and credits.</span></a>
+  </div>
+  <h2 style="margin-top:34px">Old art</h2>
+  <p class="lead">The original art, box art, screenshots and strategy-guide maps belong to their owners, so we point to the people who preserve them instead of copying them here. Project: Return Home holds the old maps and the Prima guide, the archived official site has the original pages, and the wiki collects screenshots and concept pieces.</p>
+</div></section>
+
+<div id="app"></div>
+<section id="what"><div class="wrap">
+  <h2>The companion app</h2>
+  <p class="lead" style="margin-bottom:6px">A free Windows app by Malfunction Labs for EQOA Classic players. Unofficial, free, no ads.</p>
+    <div class="cta" style="justify-content:flex-start;margin:0 0 24px">
+    <a class="btn" id="dl" href="https://updates.malfunctionlabs.com/eqoa/EQOA%20Companion%20App%20Setup.exe?v=1.0.42" download="EQOA Companion App Setup.exe">Download for Windows</a>
+    <a class="btn alt" href="#source">Get the source</a>
+  </div>
+  <p class="soon" id="dl-note" style="margin:-12px 0 22px">Version 1.0.42 &middot; 84 MB &middot; Windows</p>
+  <!-- patch notes: start -->
+  <div class="notes" id="patch-notes">
+    <h3>Patch notes</h3>
+    <details open><summary>1.0.42 <small>December 28, 2026</small></summary><ul><li>New: "Email us" on the Help tab, for ideas, bugs and other support: eqoa@malfunctionlabs.com. "Copy address" is beside it for webmail.</li></ul></details>
+    <details><summary>Older versions</summary>
+      <h4>1.0.41 <small>December 28, 2026</small></h4><ul><li>New: a note pops up by the clock when a game window has been open about a day. After some 30 hours of play the game stops saving where your character is, and the map can't follow them until that game window is restarted. The note says why it popped up and comes a couple of hours early. It takes nothing from the game: no click, no key.</li></ul>
+      <h4>1.0.40 <small>December 28, 2026</small></h4><ul><li>Fixed: a path could slip round the end of an unseen wall where two zones meet, and lead over mountains that can't be crossed, like the ridge between Thedruk and Moradhim.</li><li>Changed: the app learns the land again the first time the map opens after this update. It takes a minute or two, once.</li></ul>
+      <h4>1.0.39 <small>December 28, 2026</small></h4><ul><li>New: the button for the land the map is showing, like Tunaria, has a blue border.</li></ul>
+      <h4>1.0.38 <small>December 28, 2026</small></h4><ul><li>Changed: the map's check boxes moved off the side panel into a Map settings box on the map. Drag it where you want it, click its lock to pin it there, or its X to hide it. A Map settings button brings it back.</li></ul>
+      <h4>1.0.37 <small>December 28, 2026</small></h4><ul><li>New: a Bowyers button on the map shows the 48 bowyers, who sell bows and arrows. They're marked with an A.</li><li>Fixed: a few rare cases that could close the app or garble a line, found in a code check.</li></ul>
+      <h4>1.0.36 <small>December 28, 2026</small></h4><ul><li>Fixed: the map lost characters whose game windows had been open for many hours. The game stops saving where they are at a set size, and the app had it saving too much. A window opened from this version lasts about four times as long.</li><li>New: if a game window does reach that limit, the app says so and offers to restart that window.</li><li>Changed: the app now needs the in-game minimap on to follow a character. Press N in the game.</li><li>Fixed: the map no longer zooms out by itself when it goes back to your character, and a mouse wheel that slips back a notch no longer undoes your zoom.</li></ul>
+      <h4>1.0.35 <small>December 28, 2026</small></h4><ul><li>New: zone levels on the map. Each zone shows the levels of most of what there is to fight there, such as Lv 20-30 for Blackburrow. Turn them on or off with "Zone levels" beside the map.</li></ul>
+      <h4>1.0.34 <small>December 28, 2026</small></h4><ul><li>Fixed: 13 spells had missing or incomplete merchants, such as Siphon Strength for Shadowknights and Invisibility for Enchanters. They're in the planner and on the Spell vendors map now.</li><li>Fixed: a spell's merchants now show only for the classes their scroll works for.</li></ul>
+      <h4>1.0.33 <small>December 28, 2026</small></h4><ul><li>New: each quest in Quest search says the town or zone it starts in and where it sends you.</li><li>New: the quest list by the map does too, and names the zone when the quest giver isn't in a town.</li><li>Fixed: Alacrity Potions stack to 3, not 2,000.</li><li>Changed: stack sizes now say how old the game data is, as the live game may have changed.</li></ul>
+      <h4>1.0.32 <small>December 28, 2026</small></h4><ul><li>New: spells that make potions or other items say how many you get at a time, how many stack, and whether you can trade them.</li><li>New: items that stack show their stack size in Item search.</li></ul>
+      <h4>1.0.31 <small>December 28, 2026</small></h4><ul><li>New: "Spell vendors" on the map. Pick a class and a level range to see who sells spells for it, nearest first.</li><li>New: click a spell vendor to see every spell they sell, with its level and usual price.</li><li>Spells a merchant gives away now say "free" instead of "0 tunar".</li></ul>
+      <h4>1.0.30 <small>December 28, 2026</small></h4><ul><li>New: drag the map's legend where you want it, and click its lock to pin it there.</li><li>New: hide the legend with its X. A small "Legend" button stays to bring it back.</li></ul>
+      <h4>1.0.29 <small>December 28, 2026</small></h4><ul><li>New: link waypoints into a route. Hold Ctrl and right-click the map to add the next stop, or click "Link" beside a waypoint. One path runs through all the stops.</li><li>New: the stops of a route share one color, and every other waypoint has its own.</li><li>New: stops are ticked as you reach them, and the path goes on to the next.</li></ul>
+      <h4>1.0.28 <small>December 28, 2026</small></h4><ul><li>New: tick quests as done, for each character on their own. Tick the box in Quest search or in the map's quest list, and use "Hide done" to see only what's left.</li><li>New: a quest's page shows which of your characters have done it.</li><li>Better: a quest giver's ! goes off the map once your character has done all their quests for the level shown.</li></ul>
+      <h4>1.0.27 <small>December 28, 2026</small></h4><ul><li>Fixed: paths went a long way round to keep out of the water. Swimming is as fast as running, so they now swim straight across when that's quicker.</li></ul>
+      <h4>1.0.26 <small>December 28, 2026</small></h4><ul><li>Fixed: trees around Fayspire and Tethelin were still drawn as buildings on the floor plans.</li><li>Fixed: a few hide tents in Oggok were missing from the floor plans.</li></ul>
+      <h4>1.0.25 <small>December 27, 2026</small></h4><ul><li>Fixed: floor plans drew palm trees, and the ground under wide trees, as if they were buildings. Grobb was the worst of it.</li><li>Better: when you're indoors, open streets on your level stay bright. Only the hills over the town and other levels are darkened.</li></ul>
+      <h4>1.0.24 <small>December 27, 2026</small></h4><ul><li>New: your own markers with notes. Hold Shift and right-click the map to save a place, give it a name and write a note.</li><li>Point at a marker to read its note. Your markers are listed beside the map, A to Z. Click one to go to it, or Edit to change or remove it.</li><li>The My markers button shows or hides them. They work on the Live map and in Map only.</li><li>Fixed: the waypoint chime rang once for every character in your group. Now it rings once, when the character the map follows gets there.</li></ul>
+      <h4>1.0.23 <small>December 27, 2026</small></h4><ul><li>Fixed: a waypoint set on someone who stands on an upper level, like a banker in a tree city, now leads up to them. Before, the path ended on the level below.</li><li>A waypoint like that no longer counts as reached while you stand under it.</li></ul>
+      <h4>1.0.22 <small>December 27, 2026</small></h4><ul><li>New: Map only, for players on the browser version, PCSX2 or a PS2. It has everything on the map except your characters and waypoints. Live map is for the Windows version, and works as before.</li><li>The full map now comes with the app, so you no longer need to open the map in the game first. That includes all of Odus and the Rathe Mountains.</li><li>New buttons show a whole land at once: Tunaria, Odus, the Rathe Mountains and more.</li></ul>
+      <h4>1.0.21 <small>December 27, 2026</small></h4><ul><li>New: Item search. Look up over 30,000 items by name, or by who sells or drops them. A bad spelling is fine.</li><li>Pick your class, where it's worn, a stat or your level to find upgrades. The most of that stat comes first.</li><li>Click an item for its stats and where it comes from: shops, drops, quests, crafting and fishing. Click a person or creature to see them on the map.</li><li>Compare two items side by side and see exactly what you gain and lose.</li></ul>
+      <h4>1.0.20 <small>December 27, 2026</small></h4><ul><li>New: click a quest beside the map to see every step. Click a step and a ? marks it on the map. Click it again to take the ? off.</li><li>New: My quests. Add any quest from Quest search and follow its steps on the map, even when the app can't read your quest tracker.</li><li>In Quest search, clicking a step's place now puts the same ? on the map and keeps the quest under My quests.</li><li>When Active quests is off, a button beside your characters' quests turns their marks on.</li></ul>
+      <h4>1.0.19 <small>December 27, 2026</small></h4><ul><li>New: a Back button when you follow a link, for example from a mastery to what it needs. It takes you back step by step to where you were. The back button on your mouse works too.</li><li>Fix: you can click a mastery, spell or quest in the list again after following a link from it.</li><li>The Magician's AGI note now mentions the Aeromancer master class.</li></ul>
+      <h4>1.0.18 <small>December 27, 2026</small></h4><ul><li>New: a Tradeskills tab shows every gem and what it adds to weapons, armor, tailoring and jewelry.</li><li>Pick a stat to find the best gems for it, or an item level to see exactly what each gem adds.</li><li>Click a gem for every item it makes, what goes into each one, and the finished stats.</li></ul>
+      <h4>1.0.17 <small>December 27, 2026</small></h4><ul><li>Fix: the map marks where to go next for quests of every level. It only knew quests up to level 20, so higher characters had nothing marked.</li><li>Fix: the quest tracker is read much better in small game windows.</li><li>New: a Dockmasters button shows the seven dockmasters who run boats, and where each boat goes.</li><li>The quest list tells you when Active quests is switched off, so you know why the map has no marks.</li></ul>
+      <h4>1.0.16 <small>December 27, 2026</small></h4><ul><li>New: masteries in the planner show the abilities you get and the ones you lose for them. For example, Glimmering Reality 1 turns Illusion: Human into Glamour: Human, and so on up to level 20.</li><li>An ability's own page now says which mastery takes it away and what you get for it.</li><li>Fix: the enchanter masteries Glimmering Reality, Paralytic Enchantment, Animation Adept and Entrancing Charm had ranks that showed no abilities. Where the server's data doesn't say and the app worked it out, it tells you.</li></ul>
+      <h4>1.0.15 <small>December 27, 2026</small></h4><ul><li>New: a green ring on the map marks every coachman your character has signed with. It's white in color blind mode.</li></ul>
+      <h4>1.0.14 <small>December 27, 2026</small></h4><ul><li>Fix: a right-click that comes through twice, from a double-click or a worn mouse button, no longer removes the waypoint it just added.</li><li>The same goes for a left-click on a waypoint: it no longer hides the path it just showed.</li></ul>
+      <h4>1.0.13 <small>December 27, 2026</small></h4><ul><li>Fix: in dungeons, towers and stairwells, the path starts on the floor you're on, not on one above or below it.</li><li>The path catches up sooner when you leave it.</li></ul>
+      <h4>1.0.12 <small>December 27, 2026</small></h4><ul><li>Fix: paths go through low doorways, like the west gatehouse at Highpass Hold, instead of the long way round.</li><li>The first path after this update takes a minute or two while the app learns the land again.</li></ul>
+      <h4>1.0.11 <small>December 27, 2026</small></h4><ul><li>New: a legend on the map says what the marks mean.</li><li>A coachman's or quest giver's side (good, neutral or evil) now shows as a picture at every zoom.</li></ul>
+      <h4>1.0.10 <small>December 27, 2026</small></h4><ul><li>New: a switch under Waypoints removes a waypoint by itself when you get there.</li><li>Fix: the map stays as close as you zoomed it when it goes back to your character.</li></ul>
+      <h4>1.0.8 <small>December 27, 2026</small></h4><ul><li>Change characters without restarting the game: the map follows whoever you sign in as.</li><li>Restart each game window from the app once after this update, and keep the game's minimap on.</li></ul>
+      <h4>1.0.7 <small>December 27, 2026</small></h4><ul><li>The map stays where you drag or zoom it while your character stands still, instead of jumping back after a few seconds.</li></ul>
+      <h4>1.0.6 <small>December 27, 2026</small></h4><ul><li>Uses much less memory.</li><li>The path line no longer searches again while you run along it.</li><li>Fix: quest reading no longer stops on very large game windows.</li><li>Fix: the app can be installed into a folder that already has files in it.</li></ul>
+      <h4>1.0.5 <small>December 26, 2026</small></h4><ul><li>A dark window bar, border and scrollbars.</li></ul>
+      <h4>1.0.4 <small>December 26, 2026</small></h4><ul><li>Choose who the map follows.</li><li>The path line follows you as you run.</li><li>The app learns the land when it opens, so your first waypoint doesn't wait.</li></ul>
+      <h4>1.0.2 and 1.0.3 <small>December 26, 2026</small></h4><ul><li>Active quests can be turned on or off on the map.</li></ul>
+      <h4>1.0.1 <small>December 26, 2026</small></h4><ul><li>New: color blind mode.</li><li>The app tells you when the map can't follow you, and fixes it with one button.</li><li>Wyndhaven's inn and cottages, and other low or missing buildings, now show on the map.</li><li>Alchemist stats corrected: WIS first.</li><li>Race and class lists run A to Z.</li></ul>
+      <h4>1.0.0 <small>December 26, 2026</small></h4><ul><li>First version.</li></ul>
+    </details>
+  </div>
+  <!-- patch notes: end -->
+<p class="sub" style="margin-top:14px">What it does</p>
+  <div class="grid">
+    <div class="card"><h3>Live map</h3><p>Follows your characters around Tunaria as you play, so you always know where you are. Needs the Windows version of EQOA Classic.</p></div>
+    <div class="card"><h3>Map only</h3><p>For the browser version, PCSX2 or a PS2. Everything on the map except your characters and waypoints.</p></div>
+    <div class="card"><h3>Waypoints and routes</h3><p>Pick a place and get a walking route, with tips for the coach and the boat.</p></div>
+    <div class="card"><h3>Your own markers</h3><p>Save any place on the map with a name and a note.</p></div>
+    <div class="card"><h3>Merchants and services</h3><p>Find bankers, blacksmiths, bowyers, spell vendors, coachmen, dockmasters and waysenders on the map.</p></div>
+    <div class="card"><h3>XP camps</h3><p>Camps listed by level, so you can see where to go next.</p></div>
+    <div class="card"><h3>Quest givers</h3><p>Who gives what, by level. Plus a quest search for when you only remember a name.</p></div>
+    <div class="card"><h3>Active quests</h3><p>Show your active quests on the map, or switch them off. Quest tracking is still buggy, so treat it as a helper, not the last word.</p></div>
+    <div class="card"><h3>Item search</h3><p>Find any item by name, class, slot or stat. See who sells or drops it, and compare two side by side.</p></div>
+    <div class="card"><h3>Tradeskills</h3><p>Look up what each gem adds and what it&rsquo;s used to make.</p></div>
+    <div class="card"><h3>Spells</h3><p>Look up spells and what they do.</p></div>
+    <div class="card"><h3>Class masteries and stats</h3><p>See the masteries and stats for each class.</p></div>
+    <div class="card"><h3>Character planner</h3><p>Plan a build before you commit to it.</p></div>
+    <div class="card"><h3>Waypoint alerts</h3><p>Two soft notes when you reach a waypoint, with a switch to turn them off.</p></div>
+    <div class="card"><h3>Hands off the game</h3><p>It never presses keys, plays for you or changes the game. It can open or restart the game when you ask.</p></div>
+  </div>
+</div></section>
+
+<section id="watch"><div class="wrap">
+  <h2>Watch the full guide</h2>
+  <p>A 17 minute tour of the Companion App, from installing it to finding your next camp.</p>
+  <iframe src="https://www.youtube-nocookie.com/embed/EnE8H8oVASk" title="EQOA Companion App: Full Guide" loading="lazy" allow="encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="display:block;width:100%;aspect-ratio:16/9;border:2px solid #4b2a20;border-radius:6px;background:#000"></iframe>
+  <p style="margin-top:12px"><a class="bx" href="https://youtu.be/EnE8H8oVASk" target="_blank" rel="noopener">Watch it on YouTube</a></p>
+  <h3 style="margin-top:32px">Short on time? The 39 second version</h3>
+  <iframe src="https://www.youtube-nocookie.com/embed/cdtsMUvHPSg" title="EQOA Companion App: the Short" loading="lazy" allow="encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="display:block;width:100%;max-width:340px;margin:12px auto 0;aspect-ratio:9/16;border:2px solid #4b2a20;border-radius:6px;background:#000"></iframe>
+</div></section>
+
+<section class="alt-bg" id="shots"><div class="wrap">
+  <h2>Screenshots</h2>
+  <div class="shots">
+    <figure><img src="media/eqoa/shot-map.jpg" alt="The live map with XP camps for level 20 listed beside it" width="1264" height="677" loading="lazy"><figcaption>The map, with XP camps picked by level.</figcaption></figure>
+    <figure><img src="media/eqoa/shot-route.jpg" alt="A walking route across the map from a town to an orc camp, with the time it takes and a coach option" width="1400" height="755" loading="lazy"><figcaption>A route to a waypoint, with coach and boat tips.</figcaption></figure>
+    <figure><img src="media/eqoa/shot-quests.jpg" alt="Quest search listing level 1 quests with who gives them and where" width="1264" height="677" loading="lazy"><figcaption>Quest search: every quest, who gives it and where.</figcaption></figure>
+    <figure><img src="media/eqoa/shot-planner.jpg" alt="The character planner" width="1264" height="677" loading="lazy"><figcaption>The character planner.</figcaption></figure>
+    <figure><img src="media/eqoa/shot-spells.jpg" alt="Spells for a Human Warrior with what each does and how to get it" width="1264" height="677" loading="lazy"><figcaption>Spells and stats for any race and class.</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>Install</h2>
+  <ol class="steps">
+    <li>Download <strong>EQOA Companion App Setup.exe</strong> with the button at the top of this page, then double-click it.</li>
+    <li>The installer is digitally signed, so Windows shows who published it. A brand-new app can still get a &ldquo;Windows protected your PC&rdquo; notice until enough people have run it. If you got the file from this page, click &ldquo;More info&rdquo;, then &ldquo;Run anyway&rdquo;. If you got it anywhere else, delete it and download it from here.</li>
+    <li>Choose a drive and a folder (for example <code>D:\Games\EQOA Companion App</code>). Not Program Files: Windows won&rsquo;t let the app save there.</li>
+    <li>Tick the shortcuts you want, click &ldquo;Install&rdquo;, then &ldquo;Open the app&rdquo;.</li>
+  </ol>
+  <p style="margin-top:10px;color:var(--mute)">Rather not install? Rename the file to &ldquo;EQOA Companion App.exe&rdquo;, put it in a folder of its own and double-click it. It keeps its settings in that folder.</p>
+  <h2 style="margin-top:30px">First-time setup (about two minutes)</h2>
+  <p>These steps are for the Live map, which follows your characters and needs the Windows version of EQOA Classic. Playing in the browser, on PCSX2 or on a PS2? Pick Map only in the app. There&rsquo;s nothing to set up.</p>
+  <ol class="steps">
+    <li>With the app open, start EQOA Classic and sign in to a character. The app notices the game and remembers where it is.</li>
+    <li>Now restart the game from the app&rsquo;s &ldquo;Game windows&rdquo; tab, or the map can&rsquo;t follow you. After that, always open it from there, not from its desktop icon. You can change characters without restarting. Keep the game&rsquo;s minimap on (press N in the game).</li>
+    <li>Open the app&rsquo;s &ldquo;Set up and help&rdquo; tab. Everything with a tick is ready. Anything with a cross says what to do.</li>
+  </ol>
+  <h2 style="margin-top:30px">What you need</h2>
+  <ul class="need">
+    <li>Windows 10 (version 2004 or newer) or Windows 11, 64-bit</li>
+    <li>Only for the Live map: EQOA Classic for Windows, installed and working: <a href="https://eqoaclassic.com" target="_blank" rel="noopener noreferrer">eqoaclassic.com</a></li>
+    <li>About 400 MB of free space</li>
+  </ul>
+  <p style="margin-top:12px;color:var(--mute)">Without the Windows version you can still use Map only, Quest search, Item search, Spells and stats, the Character planner and Tradeskills.</p>
+</div></section>
+
+<section class="alt-bg" id="faq"><div class="wrap">
+  <h2>FAQ</h2>
+  <p class="sub">Click a question to open it.</p>
+  <h3>The game</h3>
+  <details><summary>What is EverQuest Online Adventures?</summary><p>An online role-playing game for the PlayStation 2, set in the world of EverQuest. It launched in North America on February 11, 2003, and the Frontiers expansion followed that November. The <a href="#timeline">history</a> has the dates and where they come from.</p></details>
+  <details><summary>Can I still play it?</summary><p>Not on Sony&rsquo;s servers, which closed on March 29, 2012. Fans run their own now, such as <a href="https://eqoaclassic.com/" target="_blank" rel="noopener noreferrer">EQOA Classic</a> and <a href="https://eqoa.live/" target="_blank" rel="noopener noreferrer">Sandstorm</a>. See <a href="#play">Play it again</a>.</p></details>
+  <details><summary>Do I need a PS2?</summary><p>No. EQOA Classic runs in a web browser on a computer or a phone, or as a program for Windows, Mac, Linux and Android. A real PS2 and the PCSX2 emulator work too.</p></details>
+  <details><summary>Do I need the game disc?</summary><p>For EQOA Classic, yes: your own lawfully obtained copy of EQOA Frontiers (USA). We don&rsquo;t provide the game or disc images, and neither do they.</p></details>
+  <details><summary>Does it cost anything to play?</summary><p>EQOA Classic says it is free, with no subscriptions, donations, shop or ads.</p></details>
+  <details><summary>I have trouble with the game or my account. Who do I ask?</summary><p>The people who run the server you play on. For EQOA Classic, that&rsquo;s the <a href="https://discord.gg/VRUtzYrs89" target="_blank" rel="noopener noreferrer">EQOA Classic Discord</a>. We don&rsquo;t run a game server and can&rsquo;t see your account.</p></details>
+  <h3>The companion app</h3>
+  <details><summary>What does it do?</summary><p>It&rsquo;s a map, quest search, item search, spell guide, character planner and tradeskill guide for EQOA Classic. The <a href="#watch">video</a> shows all of it.</p></details>
+  <details><summary>Is it free?</summary><p>Yes. There is no charge and no account.</p></details>
+  <details><summary>Should I use Live map or Map only?</summary><p>Live map follows your character and gives you waypoints and routes. It needs the Windows version of EQOA Classic. Playing in the browser, on PCSX2 or on a PS2? Use Map only, with nothing to set up.</p></details>
+  <details><summary>Does the app run on Mac, Linux or a phone?</summary><p>No, the app is for Windows 10 (version 2004 or newer) and Windows 11, 64-bit.</p></details>
+  <details><summary>Why does Windows warn me about it?</summary><p>The installer is signed, but Windows can still warn about a new app until enough people have run it. If you got the file from this page, click &ldquo;More info&rdquo;, then &ldquo;Run anyway&rdquo;. If you got it anywhere else, delete it and download it here.</p></details>
+  <details><summary>My character is missing from the map.</summary><p>Characters show only on the Live map, with the Windows version of EQOA Classic. First, check that the game's minimap is on (press N in the game). If it is, close the game and open it from the app's Game windows tab. The Set up and help tab shows what's missing.</p></details>
+  <details><summary>My quests aren&rsquo;t showing.</summary><p>Keep the quest tracker showing in the game, and don&rsquo;t minimise the game window. Windows also needs English text recognition: in Settings, open Time &amp; language, then Language &amp; region, and add English (United States). Quest tracking is still buggy, so check your quest in the game.</p></details>
+  <details><summary>Can it get me banned?</summary><p>It never presses keys, plays for you or changes the game. It can open or restart the game when you ask. We cannot speak for the server's rules, so if you are unsure, ask the EQOA Classic staff.</p></details>
+  <details><summary>Does it send my data anywhere?</summary><p>It reads the game's files and the quest tracker on your screen, on your own computer. Nothing about your characters leaves it. The app does check this site for a newer version; an update is only installed if it carries our signature.</p></details>
+  <details><summary>Will it get updates?</summary><p>Yes. The app checks for a newer version and offers it to you. You can also grab the newest installer from this page.</p></details>
+  <details><summary>How do I remove it?</summary><p>In Windows Settings, open Apps, then Installed apps, find EQOA Companion App and choose Uninstall. Your settings and plans stay unless you tick the box to delete them.</p></details>
+  <h3>This page</h3>
+  <details><summary>Who makes this page?</summary><p>The EQOA Compendium is a fan-made page and app, hosted by Malfunction Labs&trade;. It isn&rsquo;t made by Daybreak, Sony or the EQOA Classic team.</p></details>
+  <details><summary>Something is wrong or missing. How do I tell you?</summary><p>Email <a href="mailto:eqoa@malfunctionlabs.com">eqoa@malfunctionlabs.com</a> or say so in <a href="https://discord.gg/CST65ZJvdr" target="_blank" rel="noopener noreferrer">our Discord</a>. Old photos, maps and memories are welcome too.</p></details>
+</div></section>
+
+<section id="source"><div class="wrap">
+  <h2>Source code and licence</h2>
+  <p>The app is free software under the GNU Affero General Public License, version 3 or later, because its data comes from the EQOA Classic open source projects. You can read, change and share it under that licence.</p>
+  <div class="cta" style="justify-content:flex-start">
+    <a class="btn alt" id="src" href="https://malfunctionlabs.com/downloads/EQOA%20Companion%20App%20source.zip" download>Download the source</a>
+  </div>
+  <p class="soon" id="src-note">Source for version 1.0.42 (AGPL v3 or later)</p>
+</div></section>
+
+<section id="contact"><div class="wrap">
+  <h2>Contact us</h2>
+  <p class="sub">Bug reports, ideas, corrections to a date or a link, or just to say hello.</p>
+  <div class="links">
+    <a class="lk" href="mailto:eqoa@malfunctionlabs.com"><strong>Email</strong><span>eqoa@malfunctionlabs.com. Questions, bugs, ideas, or old EQOA photos and maps you want to share.</span></a>
+    <a class="lk" href="https://discord.gg/CST65ZJvdr" target="_blank" rel="noopener noreferrer"><strong>Malfunction Labs Discord</strong><span>Join and say hi, or drop into the EQOA Tavern voice channel. Ask about the companion app or tell us what the Compendium needs.</span></a>
+  </div>
+</div></section>
+
+<section class="alt-bg" id="legal"><div class="wrap">
+  <div class="notice">
+    <p><strong>The EQOA Compendium: a fan-made EQOA page and app, hosted by Malfunction Labs&trade;. Free, with no monetization and no ads.</strong> Not affiliated with, endorsed by or licensed by Daybreak Game Company LLC or Sony, or the EQOA Classic team. EverQuest is a registered trademark of Daybreak Game Company LLC, and the game belongs to its owners. EverQuest Online Adventures and EQOA are named here only to say which game this page and app are about.</p>
+    <p>We do not provide the game, game discs or disc images. The EQOA Companion App is for EQOA Classic, which asks you to bring your own lawfully obtained Frontiers disc. The app is free software under the GNU AGPL v3 or later; its source is on this page.</p>
+    <p>The app includes pictures of the game&rsquo;s map. No other game files come with it. Map pictures drawn with the EQOA Classic client. The world they show belongs to the owners of EverQuest Online Adventures.</p>
+  </div>
+</div></section>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <a href="#contact">Contact</a>
+  <a href="https://malfunctionlabs.com/">Malfunction Labs</a>
+  <a href="https://malfunctionlabs.com/privacy/">Privacy</a>
+  <small>&copy; 2026 The EQOA Compendium, hosted by Malfunction Labs&trade;. A fan-made EQOA page and app: free, with no monetization. Not affiliated with, endorsed by or licensed by Daybreak Game Company LLC or Sony. EverQuest is a registered trademark of Daybreak Game Company LLC, and the game belongs to its owners. Bring your own Frontiers disc.</small>
+</div></footer>
+<script>
+/* a link to the history opens it */
+(function(){
+  function show(h){ if(h==="#timeline"||h==="#history") document.getElementById("history").open=true; }
+  document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest('a[href^="#"]'); if(a) show(a.getAttribute("href")); });
+  addEventListener("hashchange",function(){ show(location.hash); }); show(location.hash);
+})();
+</script>
+</body>
+</html>
