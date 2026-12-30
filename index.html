@@ -68,6 +68,11 @@ details{background:#1c0f0d;border:1px solid #4b2a20;border-radius:6px;padding:12
 summary{cursor:pointer;font-weight:700;color:var(--gold)}
 details p{margin-top:8px}
 details .tl{margin-top:16px}
+.roster{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.roster li{background:#1c0f0d;border:1px solid #4b2a20;border-left:4px solid var(--red);border-radius:6px;padding:9px 16px;font-weight:700;color:var(--gold)}
+.online{margin:0 0 18px;font-size:1.12rem}
+.online b{color:var(--gold);font-size:1.35rem}
+.online small{color:var(--mute);font-size:.92rem}
 .charter h3{margin:20px 0 8px}
 .charter ol,.charter ul{margin:0;padding-left:1.4rem}
 .charter li{margin-bottom:6px}
@@ -163,6 +168,7 @@ details .tl{margin-top:16px}
 <section id="play"><div class="wrap">
   <h2>Play it again</h2>
   <p class="sub">The revival projects are run by volunteers. Check each one&rsquo;s own site for what you need; EQOA Classic and EQOAEmu both ask you to bring your own copy of the Frontiers disc.</p>
+  <p class="online" id="online" hidden><b id="online-n"></b> on EQOA Classic <small id="online-t"></small></p>
   <div class="links">
     <a class="lk" href="https://eqoaclassic.com/" target="_blank" rel="noopener noreferrer"><strong>EQOA Classic</strong><span>eqoaclassic.com. Two servers, play in a browser, on a computer, a phone or a PS2. Free, no ads, no shop.</span></a>
     <a class="lk" href="https://eqoaclassic.com/eqoa/play/" target="_blank" rel="noopener noreferrer"><strong>Play in your browser</strong><span>Straight to EQOA Classic&rsquo;s browser client.</span></a>
@@ -203,6 +209,8 @@ details .tl{margin-top:16px}
     <h3>The Violent Vow</h3>
     <p><i>By steel and spell, by shield and song,</i><br><i>I stand with the Knights, where I belong.</i><br><i>I guard my own, I break the rest,</i><br><i>and I ride out violent, at the guild&rsquo;s behest.</i></p>
   </details>
+  <h3 style="margin:26px 0 10px">Roster</h3>
+  <ul class="roster"><li>Controversy</li><li>And</li><li>Labs</li><li>Shocks</li><li>Awes</li></ul>
 </div></section>
 
 <section class="alt-bg" id="textures"><div class="wrap">
@@ -422,6 +430,17 @@ details .tl{margin-top:16px}
   function show(h){ if(h==="#timeline"||h==="#history") document.getElementById("history").open=true; }
   document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest('a[href^="#"]'); if(a) show(a.getAttribute("href")); });
   addEventListener("hashchange",function(){ show(location.hash); }); show(location.hash);
+})();
+/* players online: EQOA Classic's own public count, copied now and then by this repo's
+   "Players online" job. Hidden when there is none, or it is over three hours old. */
+(function(){
+  fetch("https://raw.githubusercontent.com/MalfunctionLabs/eqoa-compendium/status/online.json").then(function(r){ return r.ok?r.json():null; }).then(function(d){
+    if(!d||typeof d.total!=="number") return;
+    var m=Math.max(0,Math.round((Date.now()-Date.parse(d.updated))/60000)); if(!(m<=180)) return;
+    document.getElementById("online-n").textContent=d.total.toLocaleString("en-US")+(d.total===1?" player":" players");
+    document.getElementById("online-t").textContent="("+(m<2?"just now":m<90?m+" minutes ago":Math.round(m/60)+" hours ago")+", count from eqoaclassic.com)";
+    document.getElementById("online").hidden=false;
+  }).catch(function(){});
 })();
 </script>
 </body>
