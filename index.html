@@ -434,10 +434,10 @@ details .tl{margin-top:16px}
   document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest('a[href^="#"]'); if(a) show(a.getAttribute("href")); });
   addEventListener("hashchange",function(){ show(location.hash); }); show(location.hash);
 })();
-/* players online: EQOA Classic's own public count, copied now and then by this repo's
-   "Players online" job. Hidden when there is none, or it is over three hours old. */
+/* players online: EQOA Classic's own public count, passed on by our
+   eqoa-online function. Hidden when there is none, or it is over three hours old. */
 (function(){
-  fetch("https://raw.githubusercontent.com/MalfunctionLabs/eqoa-compendium/status/online.json").then(function(r){ return r.ok?r.json():null; }).then(function(d){
+  fetch("https://rgptpqjdxwpshiqolksa.supabase.co/functions/v1/eqoa-online").then(function(r){ return r.ok?r.json():null; }).then(function(d){
     if(!d||typeof d.total!=="number") return;
     var m=Math.max(0,Math.round((Date.now()-Date.parse(d.updated))/60000)); if(!(m<=180)) return;
     document.getElementById("online-n").textContent=d.total.toLocaleString("en-US")+(d.total===1?" player":" players");
