@@ -146,7 +146,7 @@ function drawHead() {
 
 // ---------- routing ----------
 const routes = { hall, forums, thread, roster, raids, kills, officers, charter: async () => [] };
-const titles = { hall: 'Hall', forums: 'Forums', thread: 'Forums', roster: 'Roster', raids: 'Raids', kills: 'Kill board', officers: 'Officers', charter: 'Charter' };
+const titles = { hall: 'Deck', forums: 'Forums', thread: 'Forums', roster: 'Roster', raids: 'Raids', kills: 'Kill board', officers: 'Officers', charter: 'Charter' };
 
 async function route() {
   let [name, arg] = location.hash.replace(/^#/, '').split('/');
@@ -155,7 +155,7 @@ async function route() {
   for (const a of $('tabs').querySelectorAll('a')) {
     if (a.getAttribute('href') === '#' + tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
-  document.title = titles[name] + ' | Violent Knights';
+  document.title = titles[name] + ' | The Siege Deck';
   $('charter-text').hidden = name !== 'charter';
   const my = ++tick;
   if (!view.firstElementChild || view.dataset.route !== name) view.replaceChildren(el('p', { class: 'mute' }, 'Loading…'));
@@ -166,7 +166,7 @@ async function route() {
     view.replaceChildren(...[].concat(nodes).filter(Boolean));
   } catch (e) {
     if (my !== tick) return;
-    view.replaceChildren(el('p', { class: 'err' }, 'Could not load this part of the hall. ' + friendly(e)), button('Try again', 'alt sm', route));
+    view.replaceChildren(el('p', { class: 'err' }, 'Could not load this part of the Siege Deck. ' + friendly(e)), button('Try again', 'alt sm', route));
   }
 }
 
@@ -230,7 +230,7 @@ function shieldCard(shields) {
       })))))
     : el('p', { class: 'mute' }, 'No Knight is calling for help. The first tenet: the Shield comes first.');
   const f = form({ class: 'form inline' }, async v => {
-    if (await attempt(() => q(sb.from('vk_shield_calls').insert({ user_id: uid(), zone: v.zone.trim(), what: v.what.trim() })), 'Shield call raised. Knights in the hall will see it for two hours.')) route();
+    if (await attempt(() => q(sb.from('vk_shield_calls').insert({ user_id: uid(), zone: v.zone.trim(), what: v.what.trim() })), 'Shield call raised. Knights on the Deck will see it for two hours.')) route();
   },
     field('Zone', el('input', { name: 'zone', required: true, maxLength: 60, placeholder: 'Where are you?' })),
     field('What you need', el('input', { name: 'what', maxLength: 300, placeholder: 'Corpse run, bad pull, a rez…' })),
@@ -312,7 +312,7 @@ async function forums(slug) {
       el('div', {}, submit('Post thread')));
     composer = drawer(slug === 'lfg' ? 'Post an LFG' : 'Start a thread', f);
   } else {
-    composer = el('p', { class: 'mute small', style: 'margin-top:12px' }, me ? 'Only sworn Knights can post. Apply from the Hall.' : 'Sign in and join to post.');
+    composer = el('p', { class: 'mute small', style: 'margin-top:12px' }, me ? 'Only sworn Knights can post. Apply from the Deck.' : 'Sign in and join to post.');
   }
   return [...head, list, composer];
 }
