@@ -62,6 +62,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .prose ul,.prose ol{margin:6px 0;padding-left:1.5em}
 .prose li{margin:8px 0}
 .parts{color:#9ccbff}
+.rare{color:var(--gold)}
 .gives{margin:10px 0}
 .recipes{list-style:none;padding:0!important}
 .recipes li{padding:8px 0;border-bottom:1px solid #38201b}

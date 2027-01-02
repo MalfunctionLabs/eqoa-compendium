@@ -2,7 +2,7 @@
    Copyright (C) 2026-2027 Malfunction Labs. GNU AGPL v3 or later: see LICENSE.txt and NOTICE.txt. */
 (function () {
   'use strict';
-  const E = EQOA, V = '1.0.55', $ = id => document.getElementById(id), main = $('main');
+  const E = EQOA, V = '1.0.57', $ = id => document.getElementById(id), main = $('main');
   const num = n => Number(n).toLocaleString('en-US');
 
   /* All text from the data goes in as text, never as HTML. */
@@ -34,6 +34,7 @@
   const quests = () => once('quests', async () => { const l = await lands(); return new E.Quests(await json('quests'), l); });
   const factions = () => once('factions', async () => new E.Factions(await json('factions')));
   const items = () => once('items', async () => new E.Items(await json('items')));
+  const beasts = () => once('beasts', async () => new E.Bestiary(await json('bestiary')));
   const crafts = () => once('crafts', async () => new E.Crafts(await json('crafts')));
   const masteries = () => once('masteries', async () => new E.Masteries(await json('spells')));
   const MAPS = '1.0.55-b', drawnMaps = () => once('maps', () => fetch(`maps/index.json?v=${MAPS}`).then(r => { if (!r.ok) throw new Error('maps: ' + r.status); return r.json(); }));
@@ -398,6 +399,56 @@
     fill(); return ui;
   }
 
+  /* ---- bestiary ---- */
+  const up = many => many < 1 ? 'not always up' : `about ${num(Math.round(many))} up at once`;
+  // "Unkempt North (D4)", with the world before it when it isn't Tunaria
+  const where = s => { const n = L.called(s[0], s[1], s[2], ''); return n ? (s[0] ? E.Worlds[s[0]] + ': ' : '') + n : E.Worlds[s[0]]; };
+  async function beastTab() {
+    const B = await beasts(), F = await factions();
+    const bands = [['', 'Any level'], ...[1, 11, 21, 31, 41, 51].map(n => [`${n}-${n + 9}`, `Level ${n} to ${n + 9}`]), ['61-999', 'Over level 60']];
+    const text = field('Search: any part of a creature\u2019s name', () => fill()), band = pick('Level', bands, '', () => fill());
+    const world = pick('Land', [[-1, 'Any land'], ...E.Worlds.map((n, i) => [i, n]).sort(E.by(w => w[1]))], -1, () => fill());
+    const kind = pick('Kind', [['', 'Every kind'], ['folk', 'Not town guards'], ['rare', 'Rare ones'], ['guard', 'Town guards'], ['undead', 'Undead']], '', () => fill());
+    const some = (rows, few, draw, one, many) => { // the first few, then all on a click
+      const box = h('div', {}), fillBox = all => box.replaceChildren(draw(all ? rows : rows.slice(0, few)), rows.length > few ? btn(all ? 'Show fewer' : `Show ${num(rows.length - few)} more ${rows.length - few === 1 ? one : many}`, () => fillBox(!all), 'go') : ''); fillBox(false); return box;
+    };
+    const dropped = b => {
+      const box = h('div', {}, h('p', { class: 'dim', role: 'status' }, 'Loading\u2026'));
+      const load = () => items().then(I => { const d = B.drops(b, I); box.replaceChildren(d.length ? some(d, 24, r => h('ul', {}, r.map(i => h('li', {}, btn(i.name, () => go('items', i.id), 'link'), h('span', { class: 'dim' }, ` level ${i.level}${i.slot ? ', ' + i.where.toLowerCase() : ''}`)))), 'item', 'items') : h('p', { class: 'dim' }, 'Nothing is listed under its own name.')); },
+        () => box.replaceChildren(h('p', {}, 'The drops could not be loaded. ', btn('Try again', load, 'go'))));
+      load(); return box;
+    };
+    const ui = lister({
+      hint: () => [h('h2', {}, 'Bestiary'), h('p', {}, `Every creature of the world, ${num(B.all.length)} of them by name. Type part of a name, or pick a level, a land or a kind, then click a creature.`),
+        h('h3', {}, 'What each page tells'), h('ul', {}, ['Its levels, and about how many are up at once.', 'Every place it stands. \u201cShow on map\u201d marks one place. \u201cShow all places on map\u201d marks every place at once.', 'Whose faction it is of, and what each kill gives and takes.', 'What it is known to drop by name. Click an item to open it in Item search.'].map(t => h('li', {}, t))),
+        h('h3', {}, 'Good to know'), h('ul', {}, ['A place is one square of the map\u2019s grid. The mark is put in the middle of the creatures there.', 'A rare one comes up in another creature\u2019s place some of the time. Kill the ones standing there until it does.', 'Merchants, bankers and coachmen are not listed, nor what only a quest or a holiday brings.'].map(t => h('li', {}, t)))],
+      bar: [text, band, world, kind],
+      detail(id) {
+        const b = B.get(id); if (!b) return h('p', {}, 'There is no such creature.');
+        const moves = E.Bestiary.moves(b, F), f = F.all.find(f => f.n === b.faction), k = moves[0], name = E.cap(b.name);
+        return [
+          h('h2', {}, name), h('p', { class: 'dim' }, [E.cap(levels(b.low, b.high)), up(b.many), b.places === 1 ? 'in 1 place' : `in ${b.places} places`, b.undead ? 'undead' : '', b.guard ? 'a town\u2019s guard' : ''].filter(Boolean).join('  \u00b7  ')),
+          b.onlyRare ? h('p', { class: 'rare' }, `A rare one: it is never up by itself. It comes up in another creature\u2019s place, ${b.percent > 0 ? `about ${b.percent} times in 100` : 'now and then'}. Kill what stands at its places until it does.`)
+            : b.rare ? h('p', { class: 'rare' }, `Some of these are rare: besides the ones always up, it comes up in another creature\u2019s place${b.percent > 0 ? ` about ${b.percent} times in 100` : ''}.`) : '',
+          b.guard ? h('p', { class: 'dim' }, 'If a town guard fights a creature, the kill is the guard\u2019s: no experience, no faction.') : '',
+          part(b.places === 1 ? 'Where it is' : 'Where it is, most first', b.at.length > 1 ? btn(`Show all ${b.at.length} places on map`, () => go('map', 'all', b.name), 'go') : '',
+            some(b.at, 8, r => h('ul', {}, r.map(s => h('li', {}, where(s), ' ', h('span', { class: 'dim' }, `${levels(s[4], s[5])}, ${up(s[3])}`), ' ', show(name, s)))), 'place', 'places'),
+            b.places > b.at.length ? h('p', { class: 'dim' }, `It stands in ${b.places - b.at.length} more ${b.places - b.at.length === 1 ? 'place, with' : 'places, each with'} fewer than these.`) : ''),
+          part('Faction', b.faction ? h('p', {}, 'It is of ', f ? btn(b.faction, () => go('factions', f.id), 'link') : b.faction, '.') : '',
+            k ? [h('p', {}, moves.length > 1 ? `Each kill, in ${where(k.at[0])} (other places differ):` : 'Each kill:'), h('ul', {}, k.moves.slice(0, 8).map(m => h('li', {}, h('b', { class: m[1] > 0 ? 'good' : 'bad' }, (m[1] > 0 ? '+' : '\u2212') + num(Math.abs(m[1]))), ' ', btn(F.all[m[0]].n, () => go('factions', m[0]), 'link')))), btn('Every change, place by place', () => go('factions', 'c:' + b.name), 'go')]
+              : b.faction ? h('p', { class: 'dim' }, 'Killing it moves no faction that we know of.') : ''),
+          part('Drops', dropped(b), b.land ? h('p', { class: 'dim' }, `Like every creature of the ${b.land} lands, it can also drop that land\u2019s shared loot for its level. Item search says so on those items: \u201cdrop from ${b.land} creatures\u201d.`) : ''),
+          h('p', { class: 'dim' }, `From the server\u2019s own data of ${B.date}. If the game shows you something else, the game is right: tell us on the Help tab.`)
+        ];
+      }
+    });
+    function fill() {
+      const [low, high] = band.value ? band.value.split('-').map(Number) : [0, 999], f = B.find(text.value, low, high, +world.value, kind.value);
+      ui.fill(f.map(b => ({ tab: 'bestiary', id: b.name, level: b.low, name: E.cap(b.name), text: `${E.cap(levels(b.low, b.high))}, ${where(b.at[0])}${b.places > 1 ? ` and ${b.places - 1} more` : ''}` })), f.length ? `${num(f.length)} creature${f.length === 1 ? '' : 's'}${low && !text.value.trim() ? ', lowest level first' : ''}.` : 'No creature like that. Try fewer letters, or another level.');
+    }
+    fill(); return ui;
+  }
+
   /* ---- items ---- */
   async function itemTab() {
     const I = await items(), Q = await quests();
@@ -585,7 +636,7 @@
       h('p', {}, `This is the EQOA Companion App without a download. It has the same tabs and the same data as version ${V} of the Windows app.`),
       h('h3', {}, 'Start here'),
       h('p', {}, 'Choose your race and class at the top. Every tab then shows what is yours.'),
-      h('ul', {}, [['Map', 'towns, camps, vendors and travel'], ['Quest search', 'every step, with what it needs and gives. Tick the ones you have done'], ['Item search', 'where everything comes from, and two items side by side'], ['Spells', 'what each does and where to get it'], ['Masteries', 'what each rank costs, needs and gives'], ['Stats', 'what each stat does for your class, and a check of your own numbers'], ['Character planner', 'what you want to learn, with the points, tunar and level it takes'], ['Tradeskills', 'what every gem adds, and every recipe'], ['Weres', 'how to become one, and what each form gives'], ['Factions', 'where to raise one, and where you lose it'], ['Raids', 'every raid boss. Tick the ones you have killed']].map(([n, d]) => h('li', {}, h('b', {}, n + ': '), d + '.'))),
+      h('ul', {}, [['Map', 'towns, camps, vendors and travel'], ['Quest search', 'every step, with what it needs and gives. Tick the ones you have done'], ['Item search', 'where everything comes from, and two items side by side'], ['Spells', 'what each does and where to get it'], ['Masteries', 'what each rank costs, needs and gives'], ['Stats', 'what each stat does for your class, and a check of your own numbers'], ['Character planner', 'what you want to learn, with the points, tunar and level it takes'], ['Tradeskills', 'what every gem adds, and every recipe'], ['Weres', 'how to become one, and what each form gives'], ['Factions', 'where to raise one, and where you lose it'], ['Bestiary', 'every creature: its levels, where it stands, its faction and what it drops'], ['Raids', 'every raid boss. Tick the ones you have killed']].map(([n, d]) => h('li', {}, h('b', {}, n + ': '), d + '.'))),
       h('h3', {}, 'What only the app can do'),
       h('p', {}, h('b', {}, "Map tracking doesn't work here. "), 'A web page cannot see your game. The ', link('/#app', 'free Windows app'), ' follows your character on the map, shows the way to a place, has floor plans, tracks the quests on your screen and looks after your game windows.'),
       h('h3', {}, 'Your choices and the data'),
@@ -615,14 +666,14 @@
     const tiles = new Map(); for (const [w, c, r] of idx.tiles) { if (!tiles.has(w)) tiles.set(w, []); tiles.get(w).push([c, r]); }
     const canvas = h('canvas', { tabindex: 0, 'aria-label': 'Map. Drag to move, scroll or pinch to zoom. With the keyboard: arrow keys, plus and minus.' }), g = canvas.getContext('2d');
     const card = h('div', { class: 'card', hidden: true, role: 'status' }), hits = h('div', { class: 'hits', hidden: true });
-    const world = pick('Land', E.Worlds.map((n, i) => [i, n]).filter(([i]) => tiles.has(i)), 0, () => { pin = null; card.hidden = true; whole(+world.value); });
+    const world = pick('Land', E.Worlds.map((n, i) => [i, n]).filter(([i]) => tiles.has(i)), 0, () => { pin = null; if (!spots.length) card.hidden = true; whole(+world.value); });
     const find = field('Find a town, zone, camp or person', () => search());
     const toggles = h('div', { class: 'layers' }, layers.map(([k, n, c]) => { const b = btn(n, () => { const i = me.layers.indexOf(k); if (i < 0) me.layers.push(k); else me.layers.splice(i, 1); keep(); b.setAttribute('aria-pressed', i < 0); draw(); }); b.setAttribute('aria-pressed', me.layers.includes(k)); if (c) b.style.setProperty('--c', c); return b; }));
     const box = h('div', { class: 'map' }, canvas, hits, h('div', { class: 'ctl' }, h('button', { type: 'button', 'aria-label': 'Zoom in', on: { click: () => zoom(1.6) } }, '+'), h('button', { type: 'button', 'aria-label': 'Zoom out', on: { click: () => zoom(1 / 1.6) } }, '\u2212'), h('button', { type: 'button', 'aria-label': 'Show the whole land', on: { click: () => whole(v.w) } }, '\u2922')), card);
     const nod = me.nod ? '' : h('div', { class: 'nod' }, h('p', {}, h('b', {}, 'Want a better map experience? Try out the app, it\u2019s free!'), ' It follows your character and shows you the way there. ', h('a', { href: '/#app' }, 'Get the app')), h('button', { type: 'button', 'aria-label': 'Close this', on: { click: () => { me.nod = 1; keep(); nod.remove(); } } }, '\u00d7'));
     main.replaceChildren(...[h('div', { class: 'bar' }, world, find, toggles), nod, box].filter(Boolean));
 
-    const v = { w: 0, x: 0, z: 0, s: .05 }; let pin = null, W = 0, H = 0, asked = 0, still = 0;
+    const v = { w: 0, x: 0, z: 0, s: .05 }; let pin = null, spots = [], W = 0, H = 0, asked = 0, still = 0;
     const sharp = () => Math.min(window.devicePixelRatio || 1, 2), squares = new E.Squares({ changed: draw, room: matchMedia('(pointer: coarse), (max-width: 760px)').matches ? 40 : 120 }); under.drawn = draw;
     const named = (c, r, t) => { const n = `${idx.worlds[v.w]}-${c}-${r}`; return t === 1024 ? `maps/${n}.jpg?v=${MAPS}` : `maps/${t}/${n}.webp?v=${MAPS}`; };
     const onScreen = () => { const side = E.Side * v.s; return (tiles.get(v.w) || []).map(([c, r]) => [c, r, ...px(c * E.Side, r * E.Side)]).filter(([, , x, y]) => x < W && y < H && x + side > 0 && y + side > 0); };
@@ -633,6 +684,7 @@
     const seen = m => m.p[0] === v.w && me.layers.includes(m.on);
     function draw() { if (!asked) asked = requestAnimationFrame(paint); }
     function label(t, x, y, size, color) { g.font = `600 ${size}px system-ui,sans-serif`; g.textAlign = 'center'; g.lineWidth = 3.5; g.strokeStyle = '#000c'; g.lineJoin = 'round'; g.strokeText(t, x, y); g.fillStyle = color; g.fillText(t, x, y); }
+    function flag(x, y, k) { g.beginPath(); g.moveTo(x, y); g.lineTo(x - 9 * k, y - 20 * k); g.arc(x, y - 24 * k, 10 * k, Math.PI * .85, Math.PI * .15); g.closePath(); g.fillStyle = '#f0c35a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#150a09'; g.stroke(); }
     function paint() {
       asked = 0; if (!canvas.isConnected) return;
       const d = sharp(); g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#0c1620'; g.fillRect(0, 0, W, H);
@@ -651,7 +703,8 @@
         g.beginPath(); g.arc(x, y, m.town ? 4 : 5.5, 0, 7); g.fillStyle = m.c; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#000'; g.stroke();
         if (m.town && side > 45 || !m.town && side > 900) label(m.n, x, y - 9, 12, '#fff');
       }
-      if (pin && pin.p[0] === v.w) { const [x, y] = px(pin.p[1], pin.p[2]); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 9, y - 20); g.arc(x, y - 24, 10, Math.PI * .85, Math.PI * .15); g.closePath(); g.fillStyle = '#f0c35a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#150a09'; g.stroke(); label(pin.n, x, y - 40, 14, '#fff'); }
+      for (const m of spots) if (m.p[0] === v.w) { const [x, y] = px(m.p[1], m.p[2]); if (x < -20 || y < -40 || x > W + 20 || y > H + 20) continue; flag(x, y, .8); if (side > 130) label(m.many, x, y - 32, 12, '#fff'); }
+      if (pin && pin.p[0] === v.w) { const [x, y] = px(pin.p[1], pin.p[2]); flag(x, y, 1); label(pin.n, x, y - 40, 14, '#fff'); }
     }
     function whole(w) {
       const t = tiles.get(w) || [[0, 0]], a = t.map(c => c[0]), b = t.map(c => c[1]), x0 = Math.min(...a), x1 = Math.max(...a) + 1, z0 = Math.min(...b), z1 = Math.max(...b) + 1;
@@ -660,9 +713,20 @@
     function zoom(by, x = W / 2, y = H / 2) { const s = Math.min(1.5, Math.max(.008, v.s * by)), a = (x - W / 2) / v.s + v.x, b = (y - H / 2) / v.s + v.z; v.s = s; v.x = a - (x - W / 2) / s; v.z = b - (y - H / 2) / s; move(); }
     function tell(name, p, more) {
       const near = at(p), q = `${E.Worlds[p[0]]}, square ${E.Lands.square(p[1], p[2])}`;
-      card.replaceChildren(h('button', { type: 'button', class: 'x', 'aria-label': 'Close', on: { click: () => { card.hidden = true; pin = null; draw(); } } }, '\u00d7'), h('h2', {}, name), h('p', { class: 'dim' }, near && near !== name ? `${near}. ` : '', q), ...[more || []].flat(9).filter(Boolean)); card.hidden = false; card.scrollTop = 0;
+      card.replaceChildren(h('button', { type: 'button', class: 'x', 'aria-label': 'Close', on: { click: () => { card.hidden = true; pin = null; if (spots.length) every(spots.of, false); draw(); } } }, '\u00d7'), h('h2', {}, name), h('p', { class: 'dim' }, near && near !== name ? `${near}. ` : '', q), ...[more || []].flat(9).filter(Boolean)); card.hidden = false; card.scrollTop = 0;
     }
-    function jump(name, p, more) { v.w = p[0]; world.value = p[0]; v.x = p[1]; v.z = p[2]; v.s = Math.max(v.s, .22); pin = { n: name, p }; hits.hidden = true; tell(name, p, more); move(); }
+    // every place of a creature at once; the map opens on the land with the most of them
+    function every(b, move = true) {
+      spots = b.at.map(s => ({ n: E.cap(b.name), p: [s[0], s[1], s[2], ''], many: String(Math.max(1, Math.round(s[3]))), say: () => h('p', {}, `${E.cap(levels(s[4], s[5]))}, ${up(s[3])}.`) })); spots.of = b; pin = null; hits.hidden = true;
+      const lands = E.uniq(b.at.map(s => s[0])).map(w => [w, b.at.filter(s => s[0] === w).length]).sort(E.by(l => -l[1], l => E.Worlds[l[0]]));
+      card.replaceChildren(h('button', { type: 'button', class: 'x', 'aria-label': 'Clear these marks', on: { click: () => { card.hidden = true; spots = []; draw(); } } }, '\u00d7'), h('h2', {}, E.cap(b.name)), h('p', { class: 'dim' }, `${b.at.length} places${lands.length > 1 ? '. Click a land to see its marks:' : `, in ${E.Worlds[lands[0][0]]}.`} `), lands.length > 1 ? h('div', {}, lands.map(([w, n]) => btn(`${E.Worlds[w]} (${n})`, () => around(w), 'go'))) : '', h('p', {}, btn('Back to its page', () => go('bestiary', b.name), 'link'))); card.hidden = false; card.scrollTop = 0;
+      if (move) around(lands[0][0]);
+    }
+    function around(w) {
+      const s = spots.filter(m => m.p[0] === w), xs = s.map(m => m.p[1]), zs = s.map(m => m.p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+      v.w = w; world.value = w; v.s = Math.min(.22, W / (x1 - x0 + 2.5 * E.Side), H / (z1 - z0 + 2.5 * E.Side)) || .03; v.x = (x0 + x1) / 2; v.z = (z0 + z1) / 2; move();
+    }
+    function jump(name, p, more) { spots = []; v.w = p[0]; world.value = p[0]; v.x = p[1]; v.z = p[2]; v.s = Math.max(v.s, .22); pin = { n: name, p }; hits.hidden = true; tell(name, p, more); move(); }
     function search() {
       const w = E.words(find.value); if (!w.length) { hits.hidden = true; return; }
       const ok = n => w.every(x => E.plain(n).includes(x)), all = [...marks.filter(m => ok(m.n)).map(m => ({ n: m.n, p: m.p, more: m.say })), ...L.list.filter(l => ok(l[3])).map(l => ({ n: l[3], p: [l[0], (l[1] + .5) * E.Side, (l[2] + .5) * E.Side, ''] }))];
@@ -682,7 +746,7 @@
       if (!held.delete(e.pointerId)) return; apart = 0; if (!held.size) canvas.classList.remove('drag');
       if (e.type !== 'pointerup' || held.size || moved > 6) return;
       const [x, y] = spot(e); let best = null, far = e.pointerType === 'touch' ? 24 : 13;
-      for (const m of marks) if (seen(m)) { const [a, b] = px(m.p[1], m.p[2]), d = Math.hypot(a - x, b - y); if (d < far) { far = d; best = m; } }
+      for (const m of [...marks.filter(seen), ...spots.filter(m => m.p[0] === v.w)]) { const [a, b] = px(m.p[1], m.p[2]), d = Math.hypot(a - x, b - y - (m.many ? 18 : 0)); if (d < far) { far = d; best = m; } }
       if (best) { pin = null; tell(best.n, best.p, best.say && best.say()); draw(); }
     };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -694,12 +758,12 @@
     let first = true;
     const size = () => { const r = box.getBoundingClientRect(), d = sharp(); if (!r.width || !r.height) return; W = r.width; H = r.height; canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); if (first) { first = false; if (!pin) whole(0); } squares.again(); under.again(); move(); };
     size(); new ResizeObserver(size).observe(box); addEventListener('online', () => { squares.again(); under.again(); }); fetchLists(Object.keys(lists));
-    return { open(w, x, z, n) { if (w !== undefined && tiles.has(+w) && Number.isFinite(+x) && Number.isFinite(+z)) jump(n || 'Here', [+w, +x, +z, '']); } };
+    return { open(w, x, z, n) { if (w === 'all') { beasts().then(B => { const b = B.get(x || ''); if (b && location.hash.startsWith('#map/all/')) every(b); }, () => { card.replaceChildren(h('p', {}, 'The places could not be loaded. Check your connection and try again.')); card.hidden = false; }); return; } if (w !== undefined && tiles.has(+w) && Number.isFinite(+x) && Number.isFinite(+z)) jump(n || 'Here', [+w, +x, +z, '']); } };
   }
 
   /* ---- tabs ---- */
   // named and ordered as in the Windows app; the addresses stay as they were
-  const tabs = { map: ['Map', mapTab], quests: ['Quest search', questTab], items: ['Item search', itemTab], spells: ['Spells', spellTab], masteries: ['Masteries', masteryTab], stats: ['Stats', statTab], plan: ['Character planner', planTab], crafting: ['Tradeskills', craftTab], weres: ['Weres', wereTab], factions: ['Factions', factionTab], raids: ['Raids', raidTab], about: ['Help', aboutTab] };
+  const tabs = { map: ['Map', mapTab], quests: ['Quest search', questTab], items: ['Item search', itemTab], spells: ['Spells', spellTab], masteries: ['Masteries', masteryTab], stats: ['Stats', statTab], plan: ['Character planner', planTab], crafting: ['Tradeskills', craftTab], weres: ['Weres', wereTab], factions: ['Factions', factionTab], bestiary: ['Bestiary', beastTab], raids: ['Raids', raidTab], about: ['Help', aboutTab] };
   let tab = '', ui = null, turn = 0;
   for (const [k, t] of Object.entries(tabs)) $('tabs').append(h('a', { href: '#' + k, 'data-tab': k }, t[0]));
   const left = {}, rolls = () => main.querySelector('.list, .scroll'); // each tab as it was left
@@ -717,7 +781,7 @@
         if (next === 'map') { under.want([landAt('tunaria')]); drawnMaps().catch(() => {}); }
         L = await lands(); if (mine !== turn) return;
         // what a tab needs is fetched before it draws, so a slow one can't draw over a newer one
-        const need = { quests: [quests], factions: [factions, quests], items: [items, quests], crafting: [crafts], spells: [books], masteries: [books], stats: [books], plan: [books], weres: [() => json('weres'), quests], raids: [() => json('raids')], map: [drawnMaps], about: [] }[tab];
+        const need = { quests: [quests], factions: [factions, quests], items: [items, quests], crafting: [crafts], spells: [books], masteries: [books], stats: [books], plan: [books], weres: [() => json('weres'), quests], bestiary: [beasts, factions], raids: [() => json('raids')], map: [drawnMaps], about: [] }[tab];
         await Promise.all(need.map(f => f())); if (mine !== turn) return;
         const made = await tabs[tab][1](); if (mine !== turn) return; ui = made; ui.seen = changes;
       } catch (e) {

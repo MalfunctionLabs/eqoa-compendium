@@ -183,9 +183,36 @@
     }
   }
 
+  /* ---- bestiary: every creature by name (BestiaryBook) ---- */
+  const upper = s => s.toUpperCase(), bare = n => n.replace(/^(a|an|the) /i, '');
+  class Bestiary {
+    constructor(rows) {
+      this.date = rows.date;
+      this.all = rows.all.map(b => ({ name: b[0], low: b[1], high: b[2], many: b[3], undead: !!(b[4] & 1), rare: !!(b[4] & 2), guard: !!(b[4] & 4), onlyRare: !!(b[4] & 8), faction: b[5] < 0 ? '' : rows.factions[b[5]].replace(/`/g, "'"), land: b[6] < 0 ? '' : rows.lands[b[6]], at: b[7], places: b[8], percent: b[9], _key: upper(b[0]), _sort: upper(bare(b[0])) }));
+      this.named = new Map(); for (const b of this.all) if (!this.named.has(b._key)) this.named.set(b._key, b);
+    }
+    get(name) { return this.named.get(upper(name)); }
+    /** Kind: '' every kind, undead, rare, guard, or folk: not guards. Those whose name begins with the words first; then by level where levels are asked for, else A to Z. */
+    find(text, low = 0, high = 999, world = -1, kind = '') {
+      const t = upper(text.trim().replace(/[`\u2019]/g, "'")), w = t.split(' ').filter(Boolean), byLevel = low > 0 && !w.length;
+      return this.all.filter(b => b.high >= low && b.low <= high && (world < 0 || b.at.some(s => s[0] === world)) && (kind === 'folk' ? !b.guard : !kind || b[kind]) && w.every(x => b._key.includes(x)))
+        .sort(by(b => w.length && !b._sort.startsWith(t) ? 1 : 0, b => byLevel ? b.low : 0, b => byLevel ? b.high : 0, b => b._sort));
+    }
+    /** What it is known to drop by its own name, lowest level first. */
+    drops(b, items) {
+      const who = new Set(items.who.flatMap((p, n) => upper(p[0]) === b._key ? [n] : [])), seen = new Set();
+      return !who.size ? [] : items.all.filter(i => (i.from.d || []).some(n => who.has(n)) && !seen.has(upper(i.name)) && seen.add(upper(i.name))).sort(by(i => i.level, i => upper(i.name)));
+    }
+    /** What a kill moves, the rows with the most of it up first; in each, what goes up first, the most first. */
+    static moves(b, factions) {
+      const up = k => k[1].reduce((n, s) => n + s[3], 0);
+      return factions.kills.filter(k => upper(k[0]) === b._key).sort(by(k => -up(k))).map(k => ({ at: k[1], moves: [...k[2]].sort(by(m => m[1] > 0 ? 0 : 1, m => -Math.abs(m[1]))) }));
+    }
+  }
+
   /** "3 days", "7 to 11 hours", "30 minutes". */
   const span = (s, unit) => { const n = (v, one, many) => +v.toFixed(1) + (unit ? v === 1 ? one : many : ''); return s >= 86400 ? n(s / 86400, ' day', ' days') : s >= 3600 ? n(s / 3600, ' hour', ' hours') : Math.floor(s / 60) + (unit ? ' minutes' : ''); };
   const timer = r => !r || !r[0] ? '' : r[1] > r[0] ? span(r[0], false) + ' to ' + span(r[1], true) : span(r[0], true);
 
-  return { Classes, Races, Worlds, Side, Stats, Slots, Lands, Quests, lines, Factions, Items, by, uniq, plain, words, fits, names, word, takes, begins, timer };
+  return { Classes, Races, Worlds, Side, Stats, Slots, Lands, Quests, lines, Factions, Items, Bestiary, by, uniq, plain, words, fits, names, word, takes, begins, timer };
 });
