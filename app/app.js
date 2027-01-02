@@ -1,4 +1,4 @@
-/* EQOA Companion App, browser version: the screens. The rules are in core.js, books.js and plans.js.
+/* EQOA Companion App, browser version: the screens. The rules are in core.js, books.js and plans.js; squares.js fetches the map's pictures.
    Copyright (C) 2026-2027 Malfunction Labs. GNU AGPL v3 or later: see LICENSE.txt and NOTICE.txt. */
 (function () {
   'use strict';
@@ -36,6 +36,9 @@
   const items = () => once('items', async () => new E.Items(await json('items')));
   const crafts = () => once('crafts', async () => new E.Crafts(await json('crafts')));
   const masteries = () => once('masteries', async () => new E.Masteries(await json('spells')));
+  const MAPS = '1.0.55-b', drawnMaps = () => once('maps', () => fetch(`maps/index.json?v=${MAPS}`).then(r => { if (!r.ok) throw new Error('maps: ' + r.status); return r.json(); }));
+  // the whole land in one picture, always underneath, so there is never a hole
+  const landAt = w => `maps/land/${w}.webp?v=${MAPS}`, under = new E.Squares({ changed: () => under.drawn && under.drawn(), room: 6, slow: 90 });
   let L; // the lands, loaded before any tab is drawn
 
   const go = (...to) => { location.hash = to.map(encodeURIComponent).join('/'); };
@@ -589,7 +592,7 @@
       h('p', {}, 'Your race, class, plans, numbers, standings and ticks are kept in this browser only. They are not shared with the Windows app. There is no sign-in and there are no ads.'),
       h('p', {}, "The data is from the server's open data of December 2026. The live game may have changed since."),
       h('h3', {}, 'Credits and licence'),
-      h('p', {}, 'Copyright \u00a9 2026-2027 Malfunction Labs. Free software under the ', link('LICENSE.txt', 'GNU AGPL, version 3 or later'), ', without any warranty. ', link('https://github.com/MalfunctionLabs/eqoa-compendium/tree/main/app', 'Source code on GitHub'), '; this page\u2019s own files are ', link('core.js', 'core.js'), ', ', link('books.js', 'books.js'), ', ', link('plans.js', 'plans.js'), ', ', link('app.js', 'app.js'), ' and ', link('style.css', 'style.css'), '.'),
+      h('p', {}, 'Copyright \u00a9 2026-2027 Malfunction Labs. Free software under the ', link('LICENSE.txt', 'GNU AGPL, version 3 or later'), ', without any warranty. ', link('https://github.com/MalfunctionLabs/eqoa-compendium/tree/main/app', 'Source code on GitHub'), '; this page\u2019s own files are ', link('core.js', 'core.js'), ', ', link('books.js', 'books.js'), ', ', link('plans.js', 'plans.js'), ', ', link('squares.js', 'squares.js'), ', ', link('app.js', 'app.js'), ' and ', link('style.css', 'style.css'), '.'),
       h('p', {}, 'Built on the open ', link('https://github.com/DabDavis/eqoa-rust-client-vanilla', 'EQOA client'), ' and ', link('https://github.com/DabDavis/eqoa-server', 'server'), ' by DabDavis and contributors, whose client drew the map pictures, and ', link('https://github.com/Jadiction/EQOA-Data', 'EQOA-Data'), ' by Jadiction. ', link('NOTICE.txt', 'Full notices'), '.'),
       h('p', { class: 'dim' }, 'An unofficial fan project. It is not made, approved or supported by the owners of EverQuest or by the EQOA Classic team. EverQuest and EverQuest Online Adventures belong to their owners.'),
       h('p', {}, 'Found something wrong? ', link('mailto:eqoa@malfunctionlabs.com', 'eqoa@malfunctionlabs.com')))));
@@ -599,14 +602,16 @@
   /* ---- map ---- */
   const Kinds = { w: ['Waysenders', '#7fd4ff'], c: ['Coachmen', '#ffb347'], b: ['Bankers', '#ffe34d'], s: ['Blacksmiths', '#c8ccd4'], d: ['Dockmasters', '#5f9bff'], a: ['Bowyers', '#9be28a'] };
   async function mapTab() {
-    const [idx, travel, camps, vendors] = await Promise.all([fetch(`maps/index.json?v=${V}`).then(r => { if (!r.ok) throw new Error('maps: ' + r.status); return r.json(); }), json('travel'), json('camps'), json('vendors')]);
+    const idx = await drawnMaps();
     const layers = [['towns', 'Towns', '#fff'], ['zones', 'Zone names'], ['levels', 'Zone levels'], ['camps', 'XP camps', '#ff7a66'], ['spells', 'Spell vendors', '#d7a6ff'], ...Object.entries(Kinds).map(([k, v]) => ['k' + k, v[0], v[1]])];
-    const marks = [
-      ...L.towns.map(t => ({ on: 'towns', c: '#fff', n: t[0], p: [t[1], t[2], t[3], t[0]], town: true })),
-      ...camps.map(c => ({ on: 'camps', c: '#ff7a66', n: c.n, p: c.p, say: () => [h('p', {}, levels(c.l[0], c.l[1])), (c.k || []).length ? h('p', { class: 'dim' }, c.k.join(', ')) : '', (c.d || []).length ? h('p', {}, 'Drops: ' + c.d.join(', ')) : ''] })),
-      ...vendors.all.map(v => ({ on: 'spells', c: '#d7a6ff', n: v.n, p: [v.w, v.x, v.z, v.t], say: () => { const s = v.v.filter(r => me.cls < 0 || E.fits(r[2], me.cls)), names = E.uniq([...s].sort(E.by(r => r[1])).map(r => `${vendors.names[r[0]]} (${r[1]})`)); return [h('p', {}, names.length ? `Spell scrolls${me.cls < 0 ? '' : ` for a ${E.Classes[me.cls]}`}, with their levels: ${names.join(', ')}` : `Nothing for a ${E.Classes[me.cls]}.`)]; } })),
-      ...travel.map(t => ({ on: 'k' + t.k, c: Kinds[t.k][1], n: t.n, p: [t.w, t.x, t.z, t.t], say: () => [h('p', { class: 'dim' }, Kinds[t.k][0].replace(/men$/, 'man').replace(/s$/, '')), t.to.length ? h('p', {}, 'Takes you to: ' + t.to.join(', ')) : ''] }))
-    ];
+    const marks = L.towns.map(t => ({ on: 'towns', c: '#fff', n: t[0], p: [t[1], t[2], t[3], t[0]], town: true }));
+    // the rest of the marks come after the map is drawn
+    const lists = {
+      camps: camps => camps.map(c => ({ on: 'camps', c: '#ff7a66', n: c.n, p: c.p, say: () => [h('p', {}, levels(c.l[0], c.l[1])), (c.k || []).length ? h('p', { class: 'dim' }, c.k.join(', ')) : '', (c.d || []).length ? h('p', {}, 'Drops: ' + c.d.join(', ')) : ''] })),
+      vendors: vendors => vendors.all.map(v => ({ on: 'spells', c: '#d7a6ff', n: v.n, p: [v.w, v.x, v.z, v.t], say: () => { const s = v.v.filter(r => me.cls < 0 || E.fits(r[2], me.cls)), names = E.uniq([...s].sort(E.by(r => r[1])).map(r => `${vendors.names[r[0]]} (${r[1]})`)); return [h('p', {}, names.length ? `Spell scrolls${me.cls < 0 ? '' : ` for a ${E.Classes[me.cls]}`}, with their levels: ${names.join(', ')}` : `Nothing for a ${E.Classes[me.cls]}.`)]; } })),
+      travel: travel => travel.map(t => ({ on: 'k' + t.k, c: Kinds[t.k][1], n: t.n, p: [t.w, t.x, t.z, t.t], say: () => [h('p', { class: 'dim' }, Kinds[t.k][0].replace(/men$/, 'man').replace(/s$/, '')), t.to.length ? h('p', {}, 'Takes you to: ' + t.to.join(', ')) : ''] }))
+    };
+    const fetchLists = names => Promise.all(names.map(n => json(n).then(d => { marks.push(...lists[n](d)); draw(); if (find.value && !hits.hidden) search(); return ''; }, () => n))).then(r => { const gone = r.filter(Boolean); if (gone.length) { const b = btn('Some marks did not load. Try again', () => { b.remove(); fetchLists(gone); }, 'go'); toggles.append(b); } });
     const tiles = new Map(); for (const [w, c, r] of idx.tiles) { if (!tiles.has(w)) tiles.set(w, []); tiles.get(w).push([c, r]); }
     const canvas = h('canvas', { tabindex: 0, 'aria-label': 'Map. Drag to move, scroll or pinch to zoom. With the keyboard: arrow keys, plus and minus.' }), g = canvas.getContext('2d');
     const card = h('div', { class: 'card', hidden: true, role: 'status' }), hits = h('div', { class: 'hits', hidden: true });
@@ -617,24 +622,24 @@
     const nod = me.nod ? '' : h('div', { class: 'nod' }, h('p', {}, h('b', {}, 'Want a better map experience? Try out the app, it\u2019s free!'), ' It follows your character and shows you the way there. ', h('a', { href: '/#app' }, 'Get the app')), h('button', { type: 'button', 'aria-label': 'Close this', on: { click: () => { me.nod = 1; keep(); nod.remove(); } } }, '\u00d7'));
     main.replaceChildren(...[h('div', { class: 'bar' }, world, find, toggles), nod, box].filter(Boolean));
 
-    const v = { w: 0, x: 0, z: 0, s: .05 }; let pin = null, W = 0, H = 0, asked = 0;
-    const pictures = new Map();
-    const picture = (c, r, big) => {
-      const n = `${idx.worlds[v.w]}-${c}-${r}`, k = (big ? '' : 'small/') + n; let p = pictures.get(k);
-      if (!p) { p = new Image(); p.onload = draw; p.src = `maps/${k}.jpg?v=${V}`; pictures.set(k, p); }
-      return p.complete && p.naturalWidth ? p : null;
-    };
+    const v = { w: 0, x: 0, z: 0, s: .05 }; let pin = null, W = 0, H = 0, asked = 0, still = 0;
+    const sharp = () => Math.min(window.devicePixelRatio || 1, 2), squares = new E.Squares({ changed: draw, room: matchMedia('(pointer: coarse), (max-width: 760px)').matches ? 40 : 120 }); under.drawn = draw;
+    const named = (c, r, t) => { const n = `${idx.worlds[v.w]}-${c}-${r}`; return t === 1024 ? `maps/${n}.jpg?v=${MAPS}` : `maps/${t}/${n}.webp?v=${MAPS}`; };
+    const onScreen = () => { const side = E.Side * v.s; return (tiles.get(v.w) || []).map(([c, r]) => [c, r, ...px(c * E.Side, r * E.Side)]).filter(([, , x, y]) => x < W && y < H && x + side > 0 && y + side > 0); };
+    // what the screen needs, the middle first; asked for once the map holds still
+    const ask = () => { const side = E.Side * v.s, t = E.tier(side * sharp()), far = q => Math.hypot(q[2] + side / 2 - W / 2, q[3] + side / 2 - H / 2); under.want([landAt(idx.worlds[v.w])]); squares.want(t ? onScreen().sort((a, b) => far(a) - far(b)).map(q => named(q[0], q[1], t)) : []); };
+    const move = () => { draw(); clearTimeout(still); still = setTimeout(ask, 150); };
     const px = (x, z) => [(x - v.x) * v.s + W / 2, (z - v.z) * v.s + H / 2];
     const seen = m => m.p[0] === v.w && me.layers.includes(m.on);
     function draw() { if (!asked) asked = requestAnimationFrame(paint); }
     function label(t, x, y, size, color) { g.font = `600 ${size}px system-ui,sans-serif`; g.textAlign = 'center'; g.lineWidth = 3.5; g.strokeStyle = '#000c'; g.lineJoin = 'round'; g.strokeText(t, x, y); g.fillStyle = color; g.fillText(t, x, y); }
     function paint() {
       asked = 0; if (!canvas.isConnected) return;
-      const d = window.devicePixelRatio || 1; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#0c1620'; g.fillRect(0, 0, W, H);
-      const side = E.Side * v.s, big = side * d > 170;
-      for (const [c, r] of tiles.get(v.w) || []) {
-        const [x, y] = px(c * E.Side, r * E.Side); if (x > W || y > H || x + side < 0 || y + side < 0) continue;
-        const p = big && picture(c, r, true) || picture(c, r, false); if (p) g.drawImage(p, Math.floor(x), Math.floor(y), Math.ceil(side) + 1, Math.ceil(side) + 1);
+      const d = sharp(); g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#0c1620'; g.fillRect(0, 0, W, H);
+      const side = E.Side * v.s, t = E.tier(side * d), name = idx.worlds[v.w], land = under.get(landAt(name)), l = idx.lands[name];
+      if (land) { const [x, y] = px(l.x * E.Side, l.z * E.Side); g.drawImage(land, x, y, l.wide * side, l.high * side); }
+      if (t) for (const [c, r, x, y] of onScreen()) {
+        let p = null; for (const k of [t, 1024, 512, 256]) if ((p = squares.get(named(c, r, k)))) break; if (p) g.drawImage(p, Math.floor(x), Math.floor(y), Math.ceil(side) + 1, Math.ceil(side) + 1);
       }
       if (side > 70) for (const l of L.list) if (l[0] === v.w) {
         const [x, y] = px((l[1] + .5) * E.Side, (l[2] + .12) * E.Side); if (x < -90 || x > W + 90 || y < -20 || y > H + 20) continue;
@@ -650,14 +655,14 @@
     }
     function whole(w) {
       const t = tiles.get(w) || [[0, 0]], a = t.map(c => c[0]), b = t.map(c => c[1]), x0 = Math.min(...a), x1 = Math.max(...a) + 1, z0 = Math.min(...b), z1 = Math.max(...b) + 1;
-      v.w = w; world.value = w; v.x = (x0 + x1) / 2 * E.Side; v.z = (z0 + z1) / 2 * E.Side; v.s = Math.min(W / ((x1 - x0) * E.Side), H / ((z1 - z0) * E.Side)) || .03; draw();
+      v.w = w; world.value = w; v.x = (x0 + x1) / 2 * E.Side; v.z = (z0 + z1) / 2 * E.Side; v.s = Math.min(W / ((x1 - x0) * E.Side), H / ((z1 - z0) * E.Side)) || .03; move();
     }
-    function zoom(by, x = W / 2, y = H / 2) { const s = Math.min(1.5, Math.max(.008, v.s * by)), a = (x - W / 2) / v.s + v.x, b = (y - H / 2) / v.s + v.z; v.s = s; v.x = a - (x - W / 2) / s; v.z = b - (y - H / 2) / s; draw(); }
+    function zoom(by, x = W / 2, y = H / 2) { const s = Math.min(1.5, Math.max(.008, v.s * by)), a = (x - W / 2) / v.s + v.x, b = (y - H / 2) / v.s + v.z; v.s = s; v.x = a - (x - W / 2) / s; v.z = b - (y - H / 2) / s; move(); }
     function tell(name, p, more) {
       const near = at(p), q = `${E.Worlds[p[0]]}, square ${E.Lands.square(p[1], p[2])}`;
       card.replaceChildren(h('button', { type: 'button', class: 'x', 'aria-label': 'Close', on: { click: () => { card.hidden = true; pin = null; draw(); } } }, '\u00d7'), h('h2', {}, name), h('p', { class: 'dim' }, near && near !== name ? `${near}. ` : '', q), ...[more || []].flat(9).filter(Boolean)); card.hidden = false; card.scrollTop = 0;
     }
-    function jump(name, p, more) { v.w = p[0]; world.value = p[0]; v.x = p[1]; v.z = p[2]; v.s = Math.max(v.s, .22); pin = { n: name, p }; hits.hidden = true; tell(name, p, more); draw(); }
+    function jump(name, p, more) { v.w = p[0]; world.value = p[0]; v.x = p[1]; v.z = p[2]; v.s = Math.max(v.s, .22); pin = { n: name, p }; hits.hidden = true; tell(name, p, more); move(); }
     function search() {
       const w = E.words(find.value); if (!w.length) { hits.hidden = true; return; }
       const ok = n => w.every(x => E.plain(n).includes(x)), all = [...marks.filter(m => ok(m.n)).map(m => ({ n: m.n, p: m.p, more: m.say })), ...L.list.filter(l => ok(l[3])).map(l => ({ n: l[3], p: [l[0], (l[1] + .5) * E.Side, (l[2] + .5) * E.Side, ''] }))];
@@ -670,7 +675,7 @@
     canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); held.set(e.pointerId, spot(e)); if (held.size === 1) moved = 0; else { moved = 99; apart = gap()[0]; } hits.hidden = true; canvas.classList.add('drag'); });
     canvas.addEventListener('pointermove', e => {
       const was = held.get(e.pointerId); if (!was) return; const now = spot(e); held.set(e.pointerId, now);
-      if (held.size === 1) { moved += Math.abs(now[0] - was[0]) + Math.abs(now[1] - was[1]); v.x -= (now[0] - was[0]) / v.s; v.z -= (now[1] - was[1]) / v.s; draw(); }
+      if (held.size === 1) { moved += Math.abs(now[0] - was[0]) + Math.abs(now[1] - was[1]); v.x -= (now[0] - was[0]) / v.s; v.z -= (now[1] - was[1]) / v.s; move(); }
       else if (held.size === 2) { const [d, x, y] = gap(); if (apart) zoom(d / apart, x, y); apart = d; }
     });
     const up = e => {
@@ -684,11 +689,11 @@
     canvas.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = spot(e); zoom(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * .002), x, y); }, { passive: false });
     canvas.addEventListener('keydown', e => {
       const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-      if (m) { v.x += m[0] * 80 / v.s; v.z += m[1] * 80 / v.s; draw(); } else if (e.key === '+' || e.key === '=') zoom(1.4); else if (e.key === '-') zoom(1 / 1.4); else return; e.preventDefault();
+      if (m) { v.x += m[0] * 80 / v.s; v.z += m[1] * 80 / v.s; move(); } else if (e.key === '+' || e.key === '=') zoom(1.4); else if (e.key === '-') zoom(1 / 1.4); else return; e.preventDefault();
     });
     let first = true;
-    const size = () => { const r = box.getBoundingClientRect(), d = window.devicePixelRatio || 1; if (!r.width || !r.height) return; W = r.width; H = r.height; canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); if (first) { first = false; if (!pin) whole(0); } draw(); };
-    size(); new ResizeObserver(size).observe(box);
+    const size = () => { const r = box.getBoundingClientRect(), d = sharp(); if (!r.width || !r.height) return; W = r.width; H = r.height; canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); if (first) { first = false; if (!pin) whole(0); } squares.again(); under.again(); move(); };
+    size(); new ResizeObserver(size).observe(box); addEventListener('online', () => { squares.again(); under.again(); }); fetchLists(Object.keys(lists));
     return { open(w, x, z, n) { if (w !== undefined && tiles.has(+w) && Number.isFinite(+x) && Number.isFinite(+z)) jump(n || 'Here', [+w, +x, +z, '']); } };
   }
 
@@ -709,9 +714,10 @@
       if (left[tab]) { ui = left[tab].ui; main.replaceChildren(...left[tab].nodes); const r = rolls(); if (r) r.scrollTop = left[tab].roll; if (ui.refresh && ui.seen !== changes) caught(); }
       else try {
         main.replaceChildren(h('p', { class: 'wait', role: 'status' }, 'Loading\u2026'));
+        if (next === 'map') { under.want([landAt('tunaria')]); drawnMaps().catch(() => {}); }
         L = await lands(); if (mine !== turn) return;
         // what a tab needs is fetched before it draws, so a slow one can't draw over a newer one
-        const need = { quests: [quests], factions: [factions, quests], items: [items, quests], crafting: [crafts], spells: [books], masteries: [books], stats: [books], plan: [books], weres: [() => json('weres'), quests], raids: [() => json('raids')], map: [() => json('travel'), () => json('camps'), () => json('vendors')], about: [] }[tab];
+        const need = { quests: [quests], factions: [factions, quests], items: [items, quests], crafting: [crafts], spells: [books], masteries: [books], stats: [books], plan: [books], weres: [() => json('weres'), quests], raids: [() => json('raids')], map: [drawnMaps], about: [] }[tab];
         await Promise.all(need.map(f => f())); if (mine !== turn) return;
         const made = await tabs[tab][1](); if (mine !== turn) return; ui = made; ui.seen = changes;
       } catch (e) {
