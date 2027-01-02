@@ -14,8 +14,8 @@
   const plain = s => s.toLowerCase().replace(/['`\u2019]/g, '').replace(/[^\p{L}\p{Nd}]/gu, ' ');
   const words = s => plain(s).split(' ').filter(Boolean);
   const fits = (mask, n) => n < 0 || (mask >> n & 1) !== 0;
-  /** "All classes", or their names. */
-  const names = (mask, list, all) => list.every((_, i) => mask >> i & 1) ? all : list.filter((_, i) => mask >> i & 1).join(', ');
+  /** "All classes", or their names, A to Z. */
+  const names = (mask, list, all) => list.every((_, i) => mask >> i & 1) ? all : list.filter((_, i) => mask >> i & 1).sort().join(', ');
 
   /* ---- places ---- */
   class Lands {

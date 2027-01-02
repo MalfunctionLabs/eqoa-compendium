@@ -34,6 +34,8 @@
   const quests = () => once('quests', async () => { const l = await lands(); return new E.Quests(await json('quests'), l); });
   const factions = () => once('factions', async () => new E.Factions(await json('factions')));
   const items = () => once('items', async () => new E.Items(await json('items')));
+  const crafts = () => once('crafts', async () => new E.Crafts(await json('crafts')));
+  const masteries = () => once('masteries', async () => new E.Masteries(await json('spells')));
   let L; // the lands, loaded before any tab is drawn
 
   const go = (...to) => { location.hash = to.map(encodeURIComponent).join('/'); };
@@ -45,7 +47,7 @@
 
   /** A list on one side and what was clicked on the other; on a phone, one at a time. */
   function lister({ bar, detail, hint }) {
-    const list = h('div', { class: 'list' }), side = h('div', { class: 'detail' }, h('p', { class: 'dim' }, hint)), split = h('div', { class: 'split' }, list, side);
+    const list = h('div', { class: 'list' }), idle = () => typeof hint === 'function' ? hint() : [h('p', { class: 'dim' }, hint)], side = h('div', { class: 'detail' }, idle()), split = h('div', { class: 'split' }, list, side);
     main.replaceChildren(h('div', { class: 'bar' }, bar), split);
     let rows = [], head = '', shown = 0, current = null;
     const more = () => {
@@ -60,9 +62,10 @@
         current = id === undefined ? null : String(id);
         for (const b of list.querySelectorAll('.row')) b.dataset.id === current ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
         split.classList.toggle('open', current !== null);
-        side.replaceChildren(...(current === null ? [h('p', { class: 'dim' }, hint)] : [btn('\u2190 Back to the list', () => go(tab), 'back'), ...[detail(current)].flat(9).filter(Boolean)]));
+        side.replaceChildren(...(current === null ? idle() : [btn('\u2190 Back to the list', () => go(tab), 'back'), ...[detail(current)].flat(9).filter(Boolean)]));
         side.scrollTop = 0;
-      }
+      },
+      again() { if (current !== null) this.open(current); }
     };
   }
   const soon = f => { let t; return () => { clearTimeout(t); t = setTimeout(f, 180); }; };
@@ -145,15 +148,13 @@
   /* ---- factions ---- */
   async function factionTab() {
     const F = await factions(), Q = await quests();
-    const text = field('Search: a faction, or a creature you kill', () => fill()), low = number('Creatures from level', 1, () => ui.open(now)), high = number('Creatures to level', 99, () => ui.open(now));
-    let now;
+    const text = field('Search: a faction, or a creature you kill', () => fill()), low = number('Creatures from level', 1, () => ui.again()), high = number('Creatures to level', 99, () => ui.again());
     const ground = (f, g, up) => h('li', {}, h('b', { class: up ? 'good' : 'bad' }, `${g.by > 0 ? '+' : ''}${g.by} a kill`), ' ', h('span', {}, `${levels(g.low, g.high)}, about ${Math.max(1, Math.round(g.many))} there: ${g.names.slice(0, 6).join(', ')}${g.names.length > 6 ? ` and ${g.names.length - 6} more` : ''}`),
       h('div', {}, place(g.names[0], [g.world, g.x, g.z])), up && g.costs.length ? h('div', { class: 'dim' }, 'Also costs you: ' + g.costs.slice(0, 5).map(c => `${c.f.n} (${c.all ? '' : 'some, '}${c.by})`).join(', ')) : '');
     const ui = lister({
       hint: 'Click a faction to see who belongs to it, where to raise it and where you lose it.',
       bar: [text, h('label', {}, 'Creatures level', low), h('label', {}, 'to', high)],
       detail(id) {
-        now = id;
         if (id.startsWith('c:')) {
           const c = F.creatures(id.slice(2)).find(c => c.name.toLowerCase() === id.slice(2).toLowerCase()); if (!c) return h('p', {}, 'There is no such creature.');
           return [h('h2', {}, c.name), c.rows.map(k => [h('h3', {}, levels(Math.min(...k[1].map(s => s[4])), Math.max(...k[1].map(s => s[5])))), k[1].slice(0, 5).map(s => h('div', {}, place(c.name, s.slice(0, 3)))),
@@ -197,6 +198,15 @@
     const people = (i, k) => (i.from[k] || []).map(n => I.who[n]).filter(Boolean);
     const folk = (i, k) => { const p = people(i, k); return p.length ? [h('ul', {}, p.slice(0, 40).map(w => h('li', {}, w[0], ' ', w.length > 1 ? place(w[0], w.slice(1)) : ''))), p.length > 40 ? h('p', { class: 'dim' }, `and ${p.length - 40} more`) : ''] : ''; };
     const qs = (i, k) => (i.from[k] || []).some(n => Q.byId.has(n)) ? h('ul', {}, i.from[k].map(n => questLink(Q, n))) : '';
+    const made = i => {
+      const box = h('div', {}), b = btn('Show the recipe', async () => {
+        b.disabled = true; b.textContent = 'Loading\u2026';
+        try {
+          const C = await crafts(), f = C.gems.flatMap(g => g.makes.filter(r => r.name === i.name).map(r => [g, r]));
+          box.replaceChildren(f.length ? h('ul', {}, f.map(([g, r]) => h('li', {}, h('div', { class: 'parts' }, E.Crafts.parts(r)), h('div', { class: 'dim' }, `${E.CraftNames[r.craft]}, crafting level ${r.skill}  \u00b7  `, btn('See all ' + (g.name || 'plain') + ' recipes', () => go('crafting', g.key), 'link'))))) : h('p', {}, 'Made by crafters. We don\u2019t have the recipe for this one.'));
+        } catch (_) { b.disabled = false; b.textContent = 'Could not load. Try again'; }
+      }, 'go'); box.append(b); return box;
+    };
     const ui = lister({
       hint: 'Click an item to see its stats and where it comes from.', bar: [text, slot, stat, h('label', {}, 'Up to level', upTo)],
       detail(id) {
@@ -210,7 +220,7 @@
           part('Drops from', (i.from.r || []).map(n => h('p', {}, I.says[n]))),
           part(i.from.r ? 'Also dropped by' : 'Dropped by', folk(i, 'd')),
           part('Quest reward', qs(i, 'q')),
-          part('Crafted', i.from.c ? h('p', {}, 'Made by crafters. The recipe is in the Windows app.') : ''),
+          part('Crafted', i.from.c ? made(i) : ''),
           part('Ascended', i.base >= 0 && I.all[i.base] ? h('p', {}, 'The stronger version of ', btn(I.all[i.base].name, () => go('items', i.base), 'link')) : ''),
           part('Needed for', qs(i, 'n')),
           i.known ? '' : h('p', { class: 'dim' }, "The app doesn't know where this comes from. It may be new, from an event, or not in the game yet.")
@@ -227,7 +237,7 @@
 
   /* ---- spells ---- */
   async function spellTab() {
-    const S = await json('spells'), Q = await quests(), byId = new Map(S.spells.map(s => [s.i, s])), cm = new Map(S.cms.filter(m => !(m.e || '').includes('OnlyFor')).map(m => [m.i, m]));
+    const S = await json('spells'), Q = await quests(), M = await masteries(), byId = new Map(S.spells.map(s => [s.i, s])), cm = new Map(S.cms.filter(m => !(m.e || '').includes('OnlyFor')).map(m => [m.i, m]));
     const ways = s => [s.b ? 'you start with it' : '', s.v ? 'sold by merchants' : '', s.q ? 'from a quest' : '', (s.m || []).some(m => cm.has(m)) ? 'from a mastery' : '', s.f ? 'dropped' : ''].filter(Boolean).join(', ');
     const text = field('Search spells: a name or what it does', () => fill()), upTo = h('input', { type: 'number', min: 1, max: 60, placeholder: 'any', 'aria-label': 'Up to level', on: { input: soon(() => fill()) } });
     const stand = n => { const p = S.people[n]; return p ? h('li', {}, p[0], ' ', (p[1] || []).slice(0, 3).map(a => place(p[0], a))) : null; };
@@ -238,12 +248,12 @@
         const mine = (s.v || []).filter(v => E.fits(v.length > 2 ? v[2] : s.c, me.cls)), sold = mine.length ? mine : s.v || [];
         return [
           h('h2', {}, s.n), h('p', { class: 'dim' }, [`Level ${s.l}`, E.names(s.c, E.Classes, 'All classes'), ['Yourself', 'One target', 'Your group', 'Your pet'][s.s], s.p ? `${num(s.p)} power` : ''].filter(Boolean).join('  \u00b7  ')),
-          h('p', {}, s.t), s.d && s.d !== s.t ? h('p', { class: 'said' }, s.d) : '',
+          h('p', {}, M.spells.get(s.i).text), (t => t && t !== M.spells.get(s.i).text ? h('p', { class: 'said' }, t) : '')(M.spells.get(s.i).story),
           me.cls >= 0 && !E.fits(s.c, me.cls) ? h('p', { class: 'bad' }, `A ${E.Classes[me.cls]} can't use this one.`) : '',
           s.b ? part('Where to get it', h('p', {}, 'You start with it.')) : '',
           sold.map(v => part(`Sold for ${num(v[0])} tunar`, h('ul', {}, v[1].map(stand)))),
           part('From a quest', (s.q || []).length ? h('ul', {}, s.q.map(n => Q.byId.has(n) ? questLink(Q, n) : S.quests[n] ? h('li', {}, `${S.quests[n].n}, level ${S.quests[n].l}`) : null)) : ''),
-          part('From a mastery', (s.m || []).some(m => cm.has(m)) ? h('ul', {}, s.m.filter(m => cm.has(m)).map(m => h('li', {}, `${cm.get(m).n}, level ${cm.get(m).l}, ${cm.get(m).o} points`))) : ''),
+          part('From a mastery', (s.m || []).some(m => cm.has(m)) ? h('ul', {}, s.m.filter(m => cm.has(m)).map(m => h('li', {}, btn(cm.get(m).n, () => go('masteries', M.ranks.get(m).line.first.id), 'link'), h('span', { class: 'dim' }, ` level ${cm.get(m).l}, ${points(cm.get(m).o)}`)))) : ''),
           part('Dropped by', (s.f || []).length ? h('ul', {}, s.f.map(stand)) : ''),
           ways(s) ? '' : h('p', { class: 'dim' }, s.h || "The app doesn't know where this comes from.")
         ];
@@ -252,9 +262,154 @@
     function fill() {
       const w = E.words(text.value), max = parseInt(upTo.value, 10) || 99;
       const f = S.spells.filter(s => s.l <= max && E.fits(s.c, me.cls) && w.every(x => E.plain(s.n + ' ' + s.t).includes(x))).sort(E.by(s => w.every(x => E.plain(s.n).includes(x)) ? 0 : 1, s => s.l, s => s.n));
-      ui.fill(f.map(s => ({ tab: 'spells', id: s.i, level: s.l, name: s.n, text: ways(s) || s.t })), f.length ? `${num(f.length)} spells${me.cls < 0 ? '' : ` for a ${E.Classes[me.cls]}`}` : 'No spells found. Try fewer words.');
+      ui.fill(f.map(s => ({ tab: 'spells', id: s.i, level: s.l, name: s.n, text: ways(s) || M.spells.get(s.i).text })), f.length ? `${num(f.length)} spells${me.cls < 0 ? '' : ` for a ${E.Classes[me.cls]}`}` : 'No spells found. Try fewer words.');
     }
     fill(); return ui;
+  }
+
+  /* ---- crafting ---- */
+  async function craftTab() {
+    const C = await crafts(), again = () => { fill(); ui.again(); };
+    const text = field('Search a gem, a stat or an item: ruby, power, mithril ring', again), craft = pick('Craft', [[-1, 'Every craft'], ...E.CraftNames.map((n, i) => [i, n]).sort(E.sort(x => x[1]))], -1, () => { levelsOf(); again(); });
+    const stat = pick('Stat', [[-1, 'Any stat'], ...E.CraftStats.map((n, i) => [i, n]).sort(E.sort(x => x[1]))], -1, again), at = h('select', { 'aria-label': 'Item level', on: { change: again } });
+    const levelsOf = () => { const was = at.value || '0', all = C.levels(+craft.value); at.replaceChildren(h('option', { value: 0 }, 'Any level'), ...all.map(l => h('option', { value: l }, 'Item level ' + l))); at.value = all.includes(+was) ? was : '0'; };
+    const recipe = r => h('li', {}, h('b', {}, r.name), h('div', { class: 'dim' }, `Item level ${r.level}  \u00b7  crafting level ${r.skill}`), h('div', { class: 'parts' }, E.Crafts.parts(r)), (t => t ? h('div', {}, 'Finished item: ' + t) : '')([E.Crafts.say(r.stats), r.proc ? r.proc + ' each hit' : ''].filter(Boolean).join(', ')));
+    levelsOf();
+    const ui = lister({
+      hint: () => [h('h2', {}, 'How crafting works'), h('p', {}, 'Each item takes a metal or cloth, a mold or pattern, and one gem if you want its stats. Better materials make higher level items, and the same gem adds more to those.'),
+        h('p', {}, 'If a craft fails, you keep the gem and lose the rest.'), h('p', {}, 'Use two of the same gem instead of one to make the Ascended version. Its stats are about 10% better.'), h('p', { class: 'dim' }, 'Click a gem to see what it adds and everything it makes.')],
+      bar: [text, craft, stat, at],
+      detail(id) {
+        const g = C.byKey.get(id); if (!g) return h('p', {}, 'There is no such gem.');
+        const some = C.makes(g, text.value, +at.value), makes = some.length ? some : g.makes, list = h('ul', { class: 'recipes' }, makes.slice(0, 60).map(recipe)), left = makes.length - 60;
+        const rest = left > 0 ? btn(`Show the other ${num(left)}`, () => { list.append(...makes.slice(60).map(recipe)); rest.remove(); }) : '';
+        return [
+          h('h2', {}, g.name || 'No gem'), h('p', { class: 'dim' }, E.CraftNames[g.craft]),
+          g.name ? part(makes[0].adds ? 'What it adds' : 'What the finished items have', h('ul', {}, E.uniq(makes.map(r => r.level)).slice(0, 12).map(l => h('li', {}, h('b', {}, `Level ${l}: `), E.Crafts.sum(makes.filter(r => r.level === l)) || 'no stats'))),
+            makes.some(r => r.ascends) ? h('p', { class: 'dim' }, 'Two of them instead of one make the Ascended version, about 10% better.') : '', h('p', { class: 'dim' }, 'You keep it if the craft fails.')) : h('p', {}, 'Made from only the metal or cloth and a mold or pattern.'),
+          part(`What it makes (${num(makes.length)})`, list, rest)
+        ];
+      }
+    });
+    function fill() {
+      const s = +stat.value, f = C.search(text.value, +craft.value, s, +at.value), rows = []; let last = -1;
+      for (const { g, makes } of f) {
+        if (g.craft !== last) rows.push({ heading: E.CraftNames[last = g.craft] });
+        const low = Math.min(...makes.map(r => r.level)), high = Math.max(...makes.map(r => r.level)), sum = E.Crafts.sum(makes);
+        rows.push({ tab: 'crafting', id: g.key, name: g.name || 'No gem', text: [!g.name ? 'Only the metal or cloth and a mold or pattern' : sum ? (makes[0].adds ? 'Adds ' : 'Finished items have ') + sum + (low === high ? '' : ` at level ${high}`) : 'Adds no stats', low === high ? `level ${low} items` : `level ${low} to ${high} items`].join('  \u00b7  ') });
+      }
+      ui.fill(rows, f.length ? 'Pick your item\u2019s level to see exactly what a gem adds. Click a gem for its recipes.' + (s < 0 || s === 18 ? '' : ` The most ${E.CraftStats[s].toLowerCase().replace('hp', 'HP').replace('(ac)', '(AC)')} is first.`) : 'Nothing matches with these filters.');
+    }
+    fill(); return ui;
+  }
+
+  /* ---- masteries ---- */
+  const points = n => n === 0 ? 'free' : n === 1 ? '1 point' : num(n) + ' points';
+  async function masteryTab() {
+    const M = await masteries(), Q = await quests();
+    const text = field('Search masteries: a name or what it does', () => fill()), from = number('From level', 1, () => fill()), to = number('To level', 60, () => fill());
+    const kind = pick('Kind', [[-1, 'Every kind'], ...E.Kinds.map((n, i) => [i, n]).sort(E.sort(x => x[1]))], -1, () => fill());
+    const link = (m, said) => btn(said || m.name, () => go('masteries', m.line.first.id), 'link'), spell = s => btn(s.name, () => go('spells', s.id), 'link');
+    const swap = ({ from: a, to: b }) => h('li', {}, a && b ? [`Level ${a.level}${b.own !== a.level ? ` to ${b.own}` : ''}: ${a.name} \u2192 `, spell(b)] : b ? ['Gives ', spell(b), h('span', { class: 'dim' }, ` level ${b.own}`)] : ['Takes away ', a.which.length ? spell(a.which[0]) : a.name, h('span', { class: 'dim' }, ` level ${a.level}`)], b && b.text ? h('div', { class: 'dim' }, b.text) : '');
+    const rank = (l, e) => {
+      const swaps = M.swaps(e, me.cls, me.race), first = new Map(); for (const b of M.before(e, me.cls, me.race)) if (b.line !== l) { if (!first.has(b.line)) first.set(b.line, []); first.get(b.line).push(b); }
+      const fit = e.quests.filter(q => E.fits(M.quests[q].c, me.cls) && E.fits(M.quests[q].r, me.race)), qs = (fit.length ? fit : e.quests.slice(0, 1)).slice(0, 4);
+      return [h('h3', {}, l.ranks.length > 1 ? e.name : 'Cost and needs'), h('p', {}, `Level ${e.level}  \u00b7  ${points(e.points)}`), e.facts.length ? h('p', { class: 'dim' }, E.cap(e.facts.join('  \u00b7  '))) : '',
+        e.text && e.text !== l.first.text ? h('p', {}, e.text) : '', e.adds ? h('p', { class: 'good' }, e.adds) : '',
+        swaps.some(s => s.from) ? h('p', { class: 'dim' }, swaps.some(s => s.to) ? 'What you lose, and what you get for it:' : 'What you lose:') : '', swaps.length ? h('ul', {}, swaps.map(swap)) : '',
+        e.guess ? h('p', { class: 'dim' }, "The server's data doesn't say what this rank gives. This is worked out from the abilities' names and levels.") : '',
+        first.size ? [h('p', { class: 'dim' }, 'Get first:'), h('ul', {}, [...first].map(([o, all]) => h('li', {}, link(all[0], all.length > 1 ? `${o.name}, ranks 1 to ${all.length}` : all[0].name), h('span', { class: 'dim' }, ` level ${Math.max(...all.map(b => b.level))}, ${points(all.reduce((n, b) => n + b.points, 0))}`))))] : '',
+        qs.length ? [h('p', { class: 'dim' }, e.quests.length > 1 ? 'Quest needed, any that fits:' : 'Quest needed:'), h('ul', {}, qs.map(q => questLink(Q, q) || h('li', {}, `${M.quests[q].n}, level ${M.quests[q].l}`)))] : ''];
+    };
+    const title = l => l.master ? l.master === l.first ? 'Master class' : 'Part of the master class ' + l.master.name : E.Kinds[l.kind] + ' mastery';
+    const ui = lister({
+      hint: 'Click a mastery to see its ranks, what each costs, what it needs first and what it gives.', bar: [text, kind, h('label', {}, 'Level', from), h('label', {}, 'to', to)],
+      detail(id) {
+        const e = M.ranks.get(+id); if (!e) return h('p', {}, 'There is no such mastery.');
+        const l = e.line, f = l.first, open = M.parts(l, me.cls, me.race);
+        return [h('h2', {}, l.name), h('p', { class: 'dim' }, [title(l), E.names(f.classes, E.Classes, 'All classes'), f.races === 1023 ? '' : E.names(f.races, E.Races, '') + ' only'].filter(Boolean).join('  \u00b7  ')),
+          M.fits(f, me.cls, me.race) ? '' : h('p', { class: 'bad' }, `Not${yours()}.`), f.text ? h('p', {}, f.text) : '', l.ranks.length > 1 ? h('p', { class: 'dim' }, `${l.ranks.length} ranks, ${points(l.points)} in all`) : '',
+          l.ranks.map(r => rank(l, r)), part('What it opens up', open.length ? h('ul', {}, open.map(o => h('li', {}, link(o.first, o.name), h('span', { class: 'dim' }, ` level ${o.first.level}, ${points(o.points)}`), (t => t ? h('div', { class: 'dim' }, t) : '')(o.first.text || o.first.adds)))) : '')];
+      }
+    });
+    function fill() {
+      const f = M.search(text.value, me.cls, me.race, +kind.value, level(from, 1), level(to, 60)), plain = !text.value.trim(), rows = []; let last = '';
+      for (const l of f) {
+        const head = l.master ? 'Master class: ' + l.master.name : l.kind === 3 ? 'Class masteries' : E.Kinds[l.kind] + ' masteries'; if (plain && head !== last) rows.push({ heading: last = head });
+        const all = E.uniq(l.ranks.flatMap(r => r.linked).filter(s => E.fits(s.classes, me.cls)).map(s => s.name)), gains = all.length ? 'Gives ' + all.slice(0, 3).join(', ') + (all.length > 3 ? ` and ${all.length - 3} more` : '') : '';
+        rows.push({ tab: 'masteries', id: l.first.id, level: l.first.level, name: l.name, text: [l.ranks.length > 1 ? l.ranks.length + ' ranks' : '', points(l.points), gains || l.first.adds || l.first.text].filter(Boolean).join('  \u00b7  ') });
+      }
+      ui.fill(rows, f.length ? `${num(f.length)} masteries${yours()}${me.cls < 0 ? '. Choose your class at the top to see only your own.' : ''}` : `No masteries found${yours()}. Try fewer words or a wider level range.`);
+    }
+    fill(); return ui;
+  }
+
+  /* ---- weres, vampires and Were-Hunters ---- */
+  async function wereTab() {
+    const D = await json('weres'), Q = await quests(), W = E.Weres, cols = ['STR', 'STA', 'AGI', 'DEX', 'AC', 'HP', 'INT'], page = h('div', { class: 'prose' }), all = [['', 'Side by side'], ...D.paths.map(p => [p.k, p.n])];
+    const chips = all.map(([k, n]) => btn(n, () => k ? go('weres', k) : go('weres')));
+    main.replaceChildren(h('div', { class: 'bar' }, chips), h('div', { class: 'scroll' }, page));
+    const P = (t, c) => h('p', { class: c }, t), H = t => h('h3', {}, t), L2 = (...t) => h('ul', {}, t.flat(9).filter(Boolean).map(x => x instanceof Node ? x : h('li', {}, x))), say = t => t ? E.cap(t) + '.' : '', nth = n => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'][n] || n + 'th';
+    const pays = (q, who) => ((q.pays || []).find(x => x[0] === who) || [0, 0])[1], asks = (q, who) => ((q.asks || []).find(x => x[0] === who) || [0, 0])[1];
+    const step = (q, more, ...rest) => {
+      const id = W.questFor(q, me.cls), full = Q.byId.get(id), town = full ? ((full.p || []).find(x => x[3]) || [])[3] || '' : '';
+      const facts = [...(q.asks || []).map(W.say).filter(Boolean), ...(q.pays || []).map(x => `pays +${num(x[1])} with ${x[0]}`)].join(', ');
+      return h('li', {}, full ? btn(q.n, () => go('quests', id), 'link') : h('b', {}, q.n), h('div', { class: 'dim' }, [q.g + (town ? ', ' + town : ''), `level ${q.l}`, q.again ? 'can be done again' : ''].filter(Boolean).join('  \u00b7  '), ' ', q.at ? show(q.g, q.at) : ''), facts ? h('div', { class: 'parts' }, say(facts)) : '', more ? h('div', {}, more) : '', rest);
+    };
+    const own = (title, t) => h('li', {}, h('b', {}, title), h('div', {}, t));
+    const ability = (lead, s) => h('div', { class: 'gives' }, lead, h('b', {}, s.n), h('div', { class: 'parts' }, W.plain(s)), h('div', { class: 'dim' }, W.cost(s)));
+    const spells = q => (q.gives || []).filter(g => E.fits(g[0], me.cls)).map(g => [E.names(g[0], E.Classes, 'All classes'), g[1]]).sort(E.sort(g => g[0])).flatMap(([who, got]) => got.map(s => ability(me.cls < 0 && q.gives.length > 1 ? h('div', { class: 'dim' }, who + ':') : '', s)));
+    const spot = (name, s, lead) => h('li', {}, lead ? h('b', {}, lead + ': ') : '', at(s.slice(0, 3)), ' ', h('span', { class: 'dim' }, `${levels(s[5], s[6])}  \u00b7  ${[s[3] ? `${s[3]} ${s[3] === 1 ? 'spot' : 'spots'} of their own` : '', s[4] ? s[4] + ' shared' : ''].filter(Boolean).join(', ')} `), show(name, s.slice(0, 3)));
+    const hunt = p => p.hunt && p.hunt.length ? [L2(p.hunt[0][1].slice(0, 6).map(s => spot(p.hunt[0][0], s))), p.hunt[0][1].some(s => s[4] > 0) ? P('A shared spot is one where a were is one of several creatures that can appear. Clear what is standing there and it may come back as a were.', 'dim') : ''] : '';
+    const table = rows => h('div', { class: 'wide', tabindex: 0, role: 'region', 'aria-label': 'What each form gives' }, h('table', {}, h('thead', {}, h('tr', {}, ['Form', 'Level', ...cols, 'How you get it'].map(c => h('th', { scope: 'col' }, c)))), h('tbody', {}, rows.map(f => { const st = W.stats(f.form); return h('tr', {}, h('th', { scope: 'row' }, f.form.n), h('td', {}, f.level), cols.map(c => h('td', { class: st[c] < 0 ? 'bad' : null }, st[c] ? (st[c] < 0 ? '\u2212' : '+') + Math.abs(st[c]) : '')), h('td', { class: 'dim' }, f.how)); }))));
+    const mastery = (m, who) => { const does = [E.effects(m.e), (m.e || '').includes('NoWereIllusion') ? 'your forms keep your own body' : ''].filter(Boolean).join(', '); return h('li', {}, h('b', {}, m.n), h('span', { class: 'dim' }, `  \u00b7  level ${m.l}  \u00b7  ${points(m.o)}${m.p ? '  \u00b7  after the rank before' : ''}`), does ? h('div', { class: 'parts' }, say(does)) : '', (m.a || []).filter(s => !s.t.includes('Gives Form')).map(s => [h('div', { class: 'parts' }, W.plain(s)), h('div', { class: 'dim' }, W.cost(s))]), who ? h('div', { class: 'dim' }, who) : ''); };
+    const overview = () => [
+      h('h2', {}, 'Weres, vampires and Were-Hunters'), P('From level 30 a character can become a were-beast, a vampire or a Were-Hunter. It is one or the other: a changed character can\u2019t take the Hunters\u2019 brand, and a branded Hunter is offered no fever and no bat\u2019s blood.'),
+      H('The forms, side by side'), table(D.paths.filter(p => p.kind === 0).flatMap(W.forms)), P('A form costs no power. The INT a form takes can be resisted with arcane resist. The lion and the lioness have the same numbers.', 'dim'), P('Were Forms Without Illusion, a free mastery, keeps your own body and still gives the form\u2019s numbers.', 'dim'),
+      H('How a beast is become here'), L2('Do the line\u2019s first quest, then hand its giver four tails at a time until you stand at 1,000 with its society.', 'Catch the fever: let that kind of were hit you in melee. On this server a kill from range does not do it, and it is not the old game\u2019s chance on a yellow one.',
+        'With the fever and the 1,000, the giver has urgent word for you: one last fight, and you are changed. Saying no is the antidote, and takes the fever away.', 'The advisors at the Oasis campfire take a fever away for 25,000 tunar.', 'Each beast\u2019s page has where to hunt it, with the map, and what a kill and a set of tails are worth.'),
+      H('What every beast opens'), h('ul', {}, D.shared.map(m => mastery(m))),
+      H('The other two'), L2(`Vampire: the blood of the desmodus bats. The bite takes on the ${nth(D.bats)} bat. New abilities at 30, 40, 50 and 60, each paid for in blood.`, 'Were-Hunter: the brand of the gypsies in the Oasis. No form, but masteries for your kind of class, a blessing at 46 and a strike or heal from the trials.'),
+      P('Pick one at the top for its quests in order. A quest\u2019s name opens it, with every step and the map.', 'dim')];
+    const beast = p => {
+      const of = r => p.quests.find(q => q.role === r), start = of('start'), tails = of('tails'), change = of('change'), each = pays(tails, p.society), need = asks(change, p.society) || 1000, [kills, sets] = W.until(p, need, each), first = pays(start, p.society), forms = W.forms(p);
+      return [h('h2', {}, p.n), P(`Society: ${p.society}  \u00b7  from level ${change.l}`, 'dim'),
+        H('How to become one'), h('ol', {}, step(start), step(tails, `Four ${p.beast} tails a time. Keep handing them in until you stand at ${num(need)}: about ${Math.ceil(need / Math.max(each, 1))} times.`),
+          own('Catch the fever', `Let a ${p.beast} hit you in melee. That is how the fever is caught on this server: killing them from range does not do it. You can catch it while you gather tails.`),
+          step(change, `Offered once you carry the fever and stand at ${num(need)}. Win the fight and you are changed. Saying no to ${change.g} is the antidote: it takes the fever away.`)),
+        H(`Where to find ${p.beast}s`), hunt(p),
+        H(`Raising your standing with ${p.society}`), L2(first > 0 ? `${start.n} starts you off with +${num(first)}.` : '', `Every ${p.beast} you kill is +${p.kill}, whether or not it drops a tail.`, `Four tails handed to ${tails.g} is +${num(each)}. The quest can be done again and again.`, `A tail drops from about ${Math.round(p.drop * 4)} kills in 4, and only while ${tails.n} is in your journal.`,
+          `From nothing to ${num(need)}: about ${kills} kills and ${sets} hand-ins. The kills alone would take ${Math.ceil(need / Math.max(p.kill, 1))}.`, 'Standing is by character: every one of your characters earns its own.'),
+        p.hunt.length > 1 ? [P('Their stronger kin count the same: the same standing for a kill, and they drop the tail too.'), L2(p.hunt.slice(1).map(k => spot(k[0], k[1][0], E.cap(k[0]))))] : '',
+        H('Your forms'), table(forms), forms.some(f => f.form.ar) ? P('The INT a form takes can be resisted with arcane resist.', 'dim') : '', P('A form costs no power. Were Forms Without Illusion, a free mastery, keeps your own body and still gives the numbers.', 'dim'),
+        H('At level 40: a spell for your kind of class'), h('ol', { start: 5 }, step(of('spell'), '', spells(of('spell')))),
+        H('Masteries it opens'), h('ul', {}, D.shared.map(m => mastery(m))),
+        H('Good to know'), L2('Once changed, the Were-Hunters\u2019 brand, a second beast and the vampires\u2019 blood are closed to you.', 'A branded Were-Hunter is offered no tails and no fever.', 'The advisors at the Oasis campfire take a fever away for 25,000 tunar, before the change.')];
+    };
+    const vampire = p => [h('h2', {}, p.n), P(`From level ${p.quests[0].l}  \u00b7  not for a were or a branded Were-Hunter`, 'dim'),
+      H('How to become one'), h('ol', {}, step(p.quests[0], `Hunt desmodus bats where their camps have sprung up. The bite takes on the ${nth(D.bats)} bat you kill. Then Grindal, in Freeport\u2019s inn, takes you to the Sanctuary.`, P('From then on the sun burns you by day.', 'bad'), spells(p.quests[0])), p.quests.slice(1).map(q => step(q, '', spells(q)))),
+      H('Where to find the bats'), p.night ? P('Desmodus bats are out only at night. By day their camps are empty.', 'bad') : '', hunt(p), P(`No standing is needed: the bite takes on the ${nth(D.bats)} bat you kill, at any of these camps.`, 'dim'),
+      H('Good to know'), L2('Everything a vampire does is paid for in Units of Blood. Feed makes them: keep your stores full.', 'Bat Form and Frenzy hit hard but strip your armor. Mist Form is the other way round: a lot of armor, and no strength to hit with.', 'Once bitten, the Were-Hunters\u2019 brand and the beasts\u2019 fevers are closed to you.')];
+    const hunter = p => {
+      const brand = p.quests.find(q => q.role === 'change'), knights = p.quests.find(q => q.role === 'standing'), need = asks(brand, p.society), by = pays(knights, p.society);
+      const about = q => q.role === 'change' ? 'The brand makes you a Were-Hunter, and opens the masteries below. After it no fever and no bat\u2019s blood is offered to you.' : q.role !== 'standing' ? '' : (q.asks || []).some(a => a[2] !== null && a[2] < 1900) ? 'The way to raise your standing with the gypsies for the quests below.' : 'Takes your standing on to 2,000, for the ring and Elder Tchekof.';
+      return [h('h2', {}, p.n), P(`Society: ${p.society}  \u00b7  from level ${p.quests[0].l}  \u00b7  not for a were or a vampire`, 'dim'),
+        H('The quests, in order'), h('ol', {}, p.quests.map(q => step(q, about(q), spells(q)))),
+        H(`Raising your standing with ${p.society}`), L2(`The brand needs ${num(need)}. ${knights.n} pays +${num(by)} each time and can be done again and again: ${Math.ceil(need / Math.max(by, 1))} times gets you there on its own.`, 'Kills count as well. What each of these is worth, and where they are:'),
+        (p.gain || []).map(g => [P([h('b', {}, E.cap(g[0])), `: +${g[1]} a kill`]), L2(g[2].slice(0, 2).map(s => spot(g[0], s)))]),
+        L2((p.more || []).map(m => h('li', {}, `Siloths are worth +${m[0]} a kill in ${m[1]}. `, L.name(m[2], m[3], m[4]) ? show(m[1], m.slice(2)) : ''))), P('So the knights for the quest are best killed as deep in the Salt Mine as your group can hold: the same ten kills, worth far more.', 'dim'),
+        H('Masteries the brand opens' + (me.cls < 0 ? '' : ` for a ${E.Classes[me.cls]}`)), h('ul', {}, p.masteries.filter(m => E.fits(m.c, me.cls)).map(m => mastery(m, me.cls < 0 && m.c !== 32767 ? E.names(m.c, E.Classes, '') : ''))),
+        H('Good to know'), L2('Arcane is for the casters, Divine for the healers, Gypsy for rangers, monks, bards and rogues, Heroic for the tanks. Choose your class at the top to see only yours.', 'The Masteries tab has everything each of these needs before you can buy it.')];
+    };
+    let now;
+    return {
+      open(k) {
+        const p = D.paths.find(x => x.k === k), key = p ? p.k : ''; if (key === now) return; now = key;
+        chips.forEach((b, i) => b.setAttribute('aria-pressed', all[i][0] === key));
+        page.replaceChildren(...[p ? [beast, vampire, hunter][p.kind](p) : overview(), P(`From the server\u2019s own data of ${D.date}. If the game shows you something else, the game is right: tell us at eqoa@malfunctionlabs.com.`, 'dim')].flat(9).filter(Boolean));
+        page.parentNode.scrollTop = 0;
+      }
+    };
   }
 
   /* ---- raids ---- */
@@ -285,11 +440,11 @@
     main.replaceChildren(h('div', { class: 'scroll' }, h('div', { class: 'prose' },
       h('h2', {}, 'About the browser version'),
       h('p', {}, `The EQOA Companion App without a download. It uses the same data as version ${V} of the Windows app.`),
-      h('p', {}, h('b', {}, "Map tracking doesn't work here. "), 'A web page cannot see your game, so following your character, walking directions, game windows and floor plans need the ', a('/#app', 'free Windows app'), '. So do the crafting recipes, the gear and spell planner, masteries, and the were-beast guide for now.'),
+      h('p', {}, h('b', {}, "Map tracking doesn't work here. "), 'A web page cannot see your game, so following your character, walking directions, game windows and floor plans need the ', a('/#app', 'free Windows app'), '. So do the character planner and the stats guide for now.'),
       h('p', {}, 'Your race, class, standings and raid ticks are kept in this browser only. There is no sign-in and there are no ads.'),
       h('p', {}, "The data is from the server's open data of December 2026. The live game may have changed since."),
       h('h3', {}, 'Credits and licence'),
-      h('p', {}, 'Copyright \u00a9 2026-2027 Malfunction Labs. Free software under the ', a('LICENSE.txt', 'GNU AGPL, version 3 or later'), ', without any warranty. ', a('https://github.com/MalfunctionLabs/eqoa-compendium/tree/main/app', 'Source code on GitHub'), '; this page\u2019s own files are ', a('core.js', 'core.js'), ', ', a('app.js', 'app.js'), ' and ', a('style.css', 'style.css'), '.'),
+      h('p', {}, 'Copyright \u00a9 2026-2027 Malfunction Labs. Free software under the ', a('LICENSE.txt', 'GNU AGPL, version 3 or later'), ', without any warranty. ', a('https://github.com/MalfunctionLabs/eqoa-compendium/tree/main/app', 'Source code on GitHub'), '; this page\u2019s own files are ', a('core.js', 'core.js'), ', ', a('books.js', 'books.js'), ', ', a('app.js', 'app.js'), ' and ', a('style.css', 'style.css'), '.'),
       h('p', {}, 'Built on the open ', a('https://github.com/DabDavis/eqoa-rust-client-vanilla', 'EQOA client'), ' and ', a('https://github.com/DabDavis/eqoa-server', 'server'), ' by DabDavis and contributors, whose client drew the map pictures, and ', a('https://github.com/Jadiction/EQOA-Data', 'EQOA-Data'), ' by Jadiction. ', a('NOTICE.txt', 'Full notices'), '.'),
       h('p', { class: 'dim' }, 'An unofficial fan project. It is not made, approved or supported by the owners of EverQuest or by the EQOA Classic team. EverQuest and EverQuest Online Adventures belong to their owners.'),
       h('p', {}, 'Found something wrong? ', a('mailto:eqoa@malfunctionlabs.com', 'eqoa@malfunctionlabs.com')))));
@@ -392,7 +547,7 @@
   }
 
   /* ---- tabs ---- */
-  const tabs = { map: ['Map', mapTab], quests: ['Quests', questTab], factions: ['Factions', factionTab], items: ['Items', itemTab], spells: ['Spells', spellTab], raids: ['Raids', raidTab], about: ['About', aboutTab] };
+  const tabs = { map: ['Map', mapTab], quests: ['Quests', questTab], factions: ['Factions', factionTab], items: ['Items', itemTab], crafting: ['Crafting', craftTab], spells: ['Spells', spellTab], masteries: ['Masteries', masteryTab], weres: ['Weres', wereTab], raids: ['Raids', raidTab], about: ['About', aboutTab] };
   let tab = '', ui = null, turn = 0;
   for (const [k, t] of Object.entries(tabs)) $('tabs').append(h('a', { href: '#' + k, 'data-tab': k }, t[0]));
   const left = {}, rolls = () => main.querySelector('.list, .scroll'); // each tab as it was left
@@ -403,13 +558,13 @@
       if (ui && again !== true) left[tab] = { ui, nodes: [...main.childNodes], roll: rolls()?.scrollTop || 0 };
       if (again === true) for (const k in left) delete left[k];
       tab = next; ui = null; document.title = `${tabs[tab][0]} - EQOA Companion App`;
-      for (const a of $('tabs').children) a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+      for (const a of $('tabs').children) if (a.dataset.tab === tab) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else a.removeAttribute('aria-current');
       if (left[tab]) { ui = left[tab].ui; main.replaceChildren(...left[tab].nodes); const r = rolls(); if (r) r.scrollTop = left[tab].roll; }
       else try {
         main.replaceChildren(h('p', { class: 'wait', role: 'status' }, 'Loading\u2026'));
         L = await lands(); if (mine !== turn) return;
         // what a tab needs is fetched before it draws, so a slow one can't draw over a newer one
-        const need = { quests: [quests], factions: [factions, quests], items: [items, quests], spells: [() => json('spells'), quests], raids: [() => json('raids')], map: [() => json('travel'), () => json('camps'), () => json('vendors')], about: [] }[tab];
+        const need = { quests: [quests], factions: [factions, quests], items: [items, quests], crafting: [crafts], spells: [masteries, quests], masteries: [masteries, quests], weres: [() => json('weres'), quests], raids: [() => json('raids')], map: [() => json('travel'), () => json('camps'), () => json('vendors')], about: [] }[tab];
         await Promise.all(need.map(f => f())); if (mine !== turn) return;
         const made = await tabs[tab][1](); if (mine !== turn) return; ui = made;
       } catch (e) {
