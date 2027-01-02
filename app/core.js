@@ -54,6 +54,27 @@
     }
   }
 
+  /** The quests of `some` that lead one to the next, each chain together and in order; one that stands alone is a chain of one. */
+  const lines = some => {
+    const at = new Map(some.map((q, i) => [q.i, i])), top = some.map((_, i) => i), groups = new Map();
+    const Top = i => { while (top[i] !== i) i = top[i] = top[top[i]]; return i; };
+    some.forEach((q, i) => { for (const a of (q.a || []).flat()) if (at.has(a)) top[Top(at.get(a))] = Top(i); });
+    some.forEach((q, i) => { const t = Top(i); if (!groups.has(t)) groups.set(t, []); groups.get(t).push(q); });
+    return [...groups.values()].map(g => {
+      const all = g.sort(by(q => q.l, q => q.i)), ids = new Set(all.map(q => q.i)), before = new Map(all.map(q => [q.i, uniq((q.a || []).flat()).filter(a => ids.has(a))])), after = new Map(), done = new Set(), line = [];
+      for (const q of all) for (const b of before.get(q.i)) { if (!after.has(b)) after.set(b, []); after.get(b).push(q); }
+      for (const start of all) {
+        if (before.get(start.i).length) continue;
+        const todo = [start];
+        while (todo.length) {
+          const q = todo.pop(); if (done.has(q.i) || !before.get(q.i).every(b => done.has(b))) continue;
+          done.add(q.i); line.push(q); todo.push(...[...(after.get(q.i) || [])].sort(by(n => -n.l, n => -n.i)));
+        }
+      }
+      return [...line, ...all.filter(q => !done.has(q.i))];
+    });
+  };
+
   /* ---- factions ---- */
   const word = at => at < -700 ? 'Aggressive' : at <= -350 ? 'Dubious' : at < -150 ? 'Cautious' : at < 151 ? 'Neutral' : at < 350 ? 'Friendly' : at < 700 ? 'Warm' : 'Allied';
   /** Kills, or hand-ins, from one standing to another. */
@@ -153,5 +174,5 @@
   const span = (s, unit) => { const n = (v, one, many) => +v.toFixed(1) + (unit ? v === 1 ? one : many : ''); return s >= 86400 ? n(s / 86400, ' day', ' days') : s >= 3600 ? n(s / 3600, ' hour', ' hours') : Math.floor(s / 60) + (unit ? ' minutes' : ''); };
   const timer = r => !r || !r[0] ? '' : r[1] > r[0] ? span(r[0], false) + ' to ' + span(r[1], true) : span(r[0], true);
 
-  return { Classes, Races, Worlds, Side, Stats, Slots, Lands, Quests, Factions, Items, by, uniq, plain, words, fits, names, word, takes, begins, timer };
+  return { Classes, Races, Worlds, Side, Stats, Slots, Lands, Quests, lines, Factions, Items, by, uniq, plain, words, fits, names, word, takes, begins, timer };
 });

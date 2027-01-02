@@ -35,6 +35,9 @@ test('where kills raise and lower each faction', () => {
 test('quest search finds the same quests in the same order', () => {
   for (const s of X.questSearch) assert.deepEqual(quests.search(s.words, s.cls, s.race, s.from, s.to).map(q => q.i), s.ids, JSON.stringify([s.words, s.cls, s.race]));
 });
+test('quest paths are whole and in order', () => {
+  for (const k of X.questLines) assert.deepEqual(E.lines(quests.search('', k.cls)).map(l => l.map(q => q.i)), k.lines, E.Classes[k.cls]);
+});
 test('raid timers', () => { assert.equal(E.timer([259200, 0]), '3 days'); assert.equal(E.timer([25200, 39600]), '7 to 11 hours'); assert.equal(E.timer([1800, 0]), '30 minutes'); assert.equal(E.timer([0, 0]), ''); });
 test('item search', () => {
   const items = new E.Items(data('items'));

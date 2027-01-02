@@ -50,12 +50,12 @@
     let rows = [], head = '', shown = 0, current = null;
     const more = () => {
       list.querySelector('.more')?.remove();
-      for (const r of rows.slice(shown, shown + 150)) list.append(r.heading ? h('h3', {}, r.heading) : h('button', { type: 'button', class: 'row', 'data-id': r.id, 'aria-current': String(r.id) === current ? 'true' : null, on: { click: () => go(r.tab, r.id) } }, h('i', {}, r.level || ''), h('b', {}, r.name), r.text ? h('small', {}, r.text) : ''));
+      for (const r of rows.slice(shown, shown + 150)) list.append(r.heading ? h('h3', {}, r.heading) : h('button', { type: 'button', class: 'row', 'data-id': r.id, 'aria-current': r.id !== undefined && String(r.id) === current ? 'true' : null, on: { click: r.act || (() => go(r.tab, r.id)) } }, h('i', {}, r.level || ''), h('b', {}, r.name), r.cost ? h('small', { class: 'pay' }, `Takes ${num(r.cost)} tunar`) : '', r.text ? h('small', {}, r.text) : ''));
       shown += 150;
       if (shown < rows.length) list.append(btn(`Show more (${num(rows.length - shown)} left)`, more, 'more'));
     };
     return {
-      fill(r, text) { rows = r; head = text; shown = 0; list.replaceChildren(h('p', { role: 'status' }, head)); list.scrollTop = 0; more(); },
+      fill(r, text, stay) { const was = list.scrollTop, upto = shown; rows = r; head = text; shown = 0; list.replaceChildren(h('p', { role: 'status' }, head)); more(); while (stay && shown < upto && shown < rows.length) more(); list.scrollTop = stay ? was : 0; },
       open(id) {
         current = id === undefined ? null : String(id);
         for (const b of list.querySelectorAll('.row')) b.dataset.id === current ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
@@ -79,15 +79,17 @@
     const one = l => (l || []).map(i => (i[1] > 1 ? i[1] + ' ' : '') + (I[i[0]] ? I[i[0]][0] + (I[i[0]][1] ? ` (${I[i[0]][1]})` : '') : 'something')).join(', ');
     const prize = g => {
       if (!g) return [];
-      const out = [one(g.i), (g.s || []).length ? 'Spell: ' + g.s.join(', ') : '', g.t ? num(g.t) + ' tunar' : '', g.x ? num(g.x) + ' XP' : '', (g.f || '').replace(/`/g, "'")].filter(Boolean).map(t => h('li', {}, t));
+      const out = [one(g.i), (g.s || []).length ? 'Spell: ' + g.s.join(', ') : '', g.t ? h('span', { class: 'pay' }, num(g.t) + ' tunar') : '', g.x ? num(g.x) + ' XP' : '', (g.f || '').replace(/`/g, "'")].filter(Boolean).map(t => h('li', {}, t));
       for (const [c, p] of Object.entries(g.c || {})) if (me.cls < 0 || +c === me.cls) { const k = prize(p); if (k.length) out.push(h('li', {}, (E.Classes[c] || 'Class') + ':', h('ul', {}, k))); }
       const pick = (g.o || []).map(prize).filter(k => k.length);
       if (pick.length) out.push(h('li', {}, 'Your choice of:', h('ul', {}, pick)));
       return out;
     };
+    const wide = new Set(); let paths = false;
+    const modes = [['By level', false], ['Quest paths', true]].map(([n, p]) => { const b = btn(n, () => { paths = p; modes.forEach(m => m.setAttribute('aria-pressed', m === b)); fill(); }); b.setAttribute('aria-pressed', p === paths); return b; });
     const ui = lister({
       hint: 'Click a quest to see every step, what it needs and what it gives.',
-      bar: [text, h('label', {}, 'Level', from), h('label', {}, 'to', to)],
+      bar: [text, h('label', {}, 'Level', from), h('label', {}, 'to', to), ...modes],
       detail(id) {
         const q = Q.byId.get(+id); if (!q) return h('p', {}, 'There is no such quest.');
         const before = (q.a || []).map(g => h('li', {}, g.map((a, n) => [n ? ' or ' : '', Q.byId.has(a) ? btn(Q.byId.get(a).n, () => go('quests', a), 'link') : 'another quest'])));
@@ -105,9 +107,37 @@
         ];
       }
     });
-    function fill() {
-      const a = level(from, 1), b = level(to, 60), f = Q.search(text.value, me.cls, me.race, a, b);
-      ui.fill(f.map(q => ({ tab: 'quests', id: q.i, level: q.l, name: q.n, text: [q.g, q.p && q.p[0] ? at(q.p[0]) : ''].filter(Boolean).join(', ') })), f.length ? `${num(f.length)} quest${f.length === 1 ? '' : 's'}${yours()}` : `No quests found${yours()}. Try fewer words or a wider level range.`);
+    function fill(stay) {
+      const f = Q.search(text.value, me.cls, me.race, level(from, 1), level(to, 60)), w = E.words(text.value), part = new Map(), rows = [];
+      // the paths: quests that lead one to the next, whole whatever the levels asked for
+      let lines = E.lines(Q.search('', me.cls, me.race)).filter(l => l.length >= 3);
+      for (const l of lines) l.forEach((q, n) => part.set(q.i, [n, l]));
+      const one = q => { const p = part.get(q.i); rows.push({ tab: 'quests', id: q.i, level: q.l, name: q.n, cost: (q.s || []).reduce((n, s) => n + (s.t || 0), 0), text: [[q.g, q.p && q.p[0] ? at(q.p[0]) : ''].filter(Boolean).join(', '), p ? p[0] ? `Part ${p[0] + 1} of ${p[1].length}, after ${p[1][p[0] - 1].n}` : `Part 1 of ${p[1].length}` : ''].filter(Boolean).join('  \u00b7  ') }); };
+      if (paths) {
+        const asked = new Set(f), low = l => Math.min(...l.map(q => q.l));
+        lines = lines.filter(l => l.some(q => asked.has(q))).sort(E.by(low, l => l[0].n));
+        for (const l of lines) { const a = low(l), b = Math.max(...l.map(q => q.l)); rows.push({ heading: `Path: ${l[0].n}  \u00b7  ${a === b ? 'level ' + a : `levels ${a} to ${b}`}  \u00b7  ${l.length} quests in order` }); l.forEach(one); }
+        ui.fill(rows, lines.length ? `${num(lines.length)} quest path${lines.length === 1 ? '' : 's'}${yours()}.${me.cls < 0 || me.race < 0 ? ' Choose your race and class at the top to see only your own.' : ''}` : 'No quest path fits this. \u201cBy level\u201d lists single quests too.'); return;
+      }
+      if (w.length) {
+        const found = ['In the quest\u2019s name', 'By who is in it', 'By what it needs or gives', 'In what is said'], ranks = f.map(q => Q.rank(q, w)), many = new Set(ranks).size > 1;
+        f.forEach((q, n) => { if (many && ranks[n] !== ranks[n - 1]) rows.push({ heading: found[ranks[n]] + ', by level' }); one(q); });
+      } else {
+        // one quest that many people give (a trade taught in every town) is one row until it's clicked
+        const key = q => q.l + ' ' + q.n, same = new Map(); let l = 0;
+        for (const q of f) if (!part.has(q.i)) { if (!same.has(key(q))) same.set(key(q), []); same.get(key(q)).push(q); }
+        const fold = q => !part.has(q.i) && same.get(key(q)).length >= 3, order = q => part.get(q.i);
+        for (const q of [...f].sort(E.by(q => q.l, q => fold(q) ? 1 : 0, q => order(q) ? order(q)[1][0].n : '~', q => order(q) ? order(q)[0] : 0, q => q.n))) {
+          if (q.l !== l) rows.push({ heading: 'Level ' + (l = q.l) });
+          if (fold(q)) {
+            const k = key(q), all = same.get(k), open = wide.has(k);
+            if (q === all[0]) { const towns = E.uniq(all.map(o => o.p && o.p[0] ? at(o.p[0]) : '').filter(Boolean)).sort(); rows.push({ level: q.l, name: `${open ? '\u25b4' : '\u25be'} ${q.n}`, text: `${all.length} people give it. ${open ? 'Click to close.' : 'In ' + towns.slice(0, 8).join(', ') + (towns.length > 8 ? ` and ${towns.length - 8} more` : '')}`, act: () => { open ? wide.delete(k) : wide.add(k); fill(true); } }); }
+            if (!open) continue;
+          }
+          one(q);
+        }
+      }
+      ui.fill(rows, f.length ? `${num(f.length)} quest${f.length === 1 ? '' : 's'}${yours()}` : `No quests found${yours()}. Try fewer words or a wider level range.`, stay === true);
     }
     fill(); return ui;
   }
@@ -365,14 +395,18 @@
   const tabs = { map: ['Map', mapTab], quests: ['Quests', questTab], factions: ['Factions', factionTab], items: ['Items', itemTab], spells: ['Spells', spellTab], raids: ['Raids', raidTab], about: ['About', aboutTab] };
   let tab = '', ui = null, turn = 0;
   for (const [k, t] of Object.entries(tabs)) $('tabs').append(h('a', { href: '#' + k, 'data-tab': k }, t[0]));
+  const left = {}, rolls = () => main.querySelector('.list, .scroll'); // each tab as it was left
   async function route(again) {
     let to; try { to = location.hash.slice(1).split('/').map(decodeURIComponent); } catch (_) { to = ['map']; }
     const next = Object.hasOwn(tabs, to[0]) ? to[0] : 'map', mine = ++turn;
     if (next !== tab || again === true || !ui) {
+      if (ui && again !== true) left[tab] = { ui, nodes: [...main.childNodes], roll: rolls()?.scrollTop || 0 };
+      if (again === true) for (const k in left) delete left[k];
       tab = next; ui = null; document.title = `${tabs[tab][0]} - EQOA Companion App`;
       for (const a of $('tabs').children) a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-      main.replaceChildren(h('p', { class: 'wait', role: 'status' }, 'Loading\u2026'));
-      try {
+      if (left[tab]) { ui = left[tab].ui; main.replaceChildren(...left[tab].nodes); const r = rolls(); if (r) r.scrollTop = left[tab].roll; }
+      else try {
+        main.replaceChildren(h('p', { class: 'wait', role: 'status' }, 'Loading\u2026'));
         L = await lands(); if (mine !== turn) return;
         // what a tab needs is fetched before it draws, so a slow one can't draw over a newer one
         const need = { quests: [quests], factions: [factions, quests], items: [items, quests], spells: [() => json('spells'), quests], raids: [() => json('raids')], map: [() => json('travel'), () => json('camps'), () => json('vendors')], about: [] }[tab];
@@ -385,7 +419,10 @@
     }
     ui.open(...to.slice(1).filter((x, i) => x !== '' || i > 0));
   }
-  addEventListener('hashchange', route);
+  /* Back goes to what was looked at before, whichever tab it was in. */
+  const trail = [location.hash];
+  $('back').addEventListener('click', () => history.back());
+  addEventListener('hashchange', () => { if (trail.length > 1 && location.hash === trail[trail.length - 2]) trail.pop(); else trail.push(location.hash); $('back').hidden = trail.length < 2; route(); });
 
   /* ---- who you are ---- */
   const fillWho = (id, any, names, value) => { $(id).append(h('option', { value: -1 }, any), ...names.map((n, i) => [n, i]).sort(E.by(x => x[0])).map(([n, i]) => h('option', { value: i }, n))); $(id).value = value; };
