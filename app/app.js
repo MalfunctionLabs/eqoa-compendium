@@ -2,7 +2,7 @@
    Copyright (C) 2026-2027 Malfunction Labs. GNU AGPL v3 or later: see LICENSE.txt and NOTICE.txt. */
 (function () {
   'use strict';
-  const E = EQOA, V = '1.0.57', $ = id => document.getElementById(id), main = $('main');
+  const E = EQOA, V = '1.0.58', $ = id => document.getElementById(id), main = $('main');
   const num = n => Number(n).toLocaleString('en-US');
 
   /* All text from the data goes in as text, never as HTML. */
