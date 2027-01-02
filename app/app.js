@@ -1,4 +1,4 @@
-/* EQOA Companion App, browser version: the screens. The rules are in core.js.
+/* EQOA Companion App, browser version: the screens. The rules are in core.js, books.js and plans.js.
    Copyright (C) 2026-2027 Malfunction Labs. GNU AGPL v3 or later: see LICENSE.txt and NOTICE.txt. */
 (function () {
   'use strict';
@@ -21,7 +21,7 @@
 
   /* ---- what the visitor chose, kept in this browser only ---- */
   const key = 'eqoa-companion';
-  let me = { race: -1, cls: -1, home: 1, raids: {}, standing: {}, layers: ['towns', 'zones'] };
+  let me = { race: -1, cls: -1, home: 1, raids: {}, standing: {}, builds: {}, stats: {}, done: {}, layers: ['towns', 'zones'] };
   try { me = { ...me, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch (_) { /* private window, or blocked: nothing is kept */ }
   const keep = () => { try { localStorage.setItem(key, JSON.stringify(me)); } catch (_) { /* as above */ } };
 
@@ -52,7 +52,12 @@
     let rows = [], head = '', shown = 0, current = null;
     const more = () => {
       list.querySelector('.more')?.remove();
-      for (const r of rows.slice(shown, shown + 150)) list.append(r.heading ? h('h3', {}, r.heading) : h('button', { type: 'button', class: 'row', 'data-id': r.id, 'aria-current': r.id !== undefined && String(r.id) === current ? 'true' : null, on: { click: r.act || (() => go(r.tab, r.id)) } }, h('i', {}, r.level || ''), h('b', {}, r.name), r.cost ? h('small', { class: 'pay' }, `Takes ${num(r.cost)} tunar`) : '', r.text ? h('small', {}, r.text) : ''));
+      for (const r of rows.slice(shown, shown + 150)) {
+        if (r.heading) { list.append(h('h3', {}, r.heading)); continue; }
+        const b = h('button', { type: 'button', class: 'row', 'data-id': r.id, 'aria-current': r.id !== undefined && String(r.id) === current ? 'true' : null, on: { click: r.act || (() => go(r.tab, r.id)) } }, h('i', {}, r.level || ''), h('b', {}, r.name, r.mark ? h('em', {}, r.mark) : ''), r.cost ? h('small', { class: 'pay' }, `Takes ${num(r.cost)} tunar`) : '', r.from ? h('small', { class: 'parts' }, r.from) : '', [].concat(r.text || []).filter(Boolean).map(t => h('small', {}, t)));
+        if (!r.tick) { list.append(b); continue; }
+        const box = h('input', { type: 'checkbox', 'aria-label': r.tick.label, title: r.tick.label, on: { change: () => r.tick.set(box.checked) } }); box.checked = r.tick.on; list.append(h('div', { class: 'ticked' }, box, b));
+      }
       shown += 150;
       if (shown < rows.length) list.append(btn(`Show more (${num(rows.length - shown)} left)`, more, 'more'));
     };
@@ -65,7 +70,7 @@
         side.replaceChildren(...(current === null ? idle() : [btn('\u2190 Back to the list', () => go(tab), 'back'), ...[detail(current)].flat(9).filter(Boolean)]));
         side.scrollTop = 0;
       },
-      again() { if (current !== null) this.open(current); }
+      again() { if (current === null) return; const y = side.scrollTop; this.open(current); side.scrollTop = y; }
     };
   }
   const soon = f => { let t; return () => { clearTimeout(t); t = setTimeout(f, 180); }; };
@@ -75,11 +80,186 @@
   const level = (i, other) => Math.min(99, Math.max(1, parseInt(i.value, 10) || other));
   const yours = () => me.cls < 0 && me.race < 0 ? '' : ' for your ' + [me.race < 0 ? '' : E.Races[me.race], me.cls < 0 ? '' : E.Classes[me.cls]].filter(Boolean).join(' ');
 
+  /* ---- spells, masteries and the plan: what their tabs share ---- */
+  const plans = () => once('plans', async () => new E.Plans(await json('spells'), await masteries()));
+  const books = async () => ({ S: await json('spells'), Q: await quests(), M: await masteries(), P: await plans() });
+  const pair = () => me.race + '-' + me.cls, both = () => me.race >= 0 && me.cls >= 0;
+  const a = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w, who = () => [me.race < 0 ? '' : E.Races[me.race], me.cls < 0 ? '' : E.Classes[me.cls]].filter(Boolean).join(' ');
+  const cannot = P => P.can(me.race, me.cls) ? '' : `${E.cap(a(E.Races[me.race]))} can't be ${a(E.Classes[me.cls])} on this server.`;
+  const mine = () => new Set(both() && Array.isArray(me.builds[pair()]) ? me.builds[pair()] : []);
+  let changes = 0; // of plans: a tab left open before one catches up when it's shown again
+  const toggle = (P, e) => { const p = mine(); P[p.has(P.key(e)) ? 'drop' : 'want'](p, e, me.cls, me.race); if (p.size) me.builds[pair()] = [...p]; else delete me.builds[pair()]; keep(); changes++; caught(); };
+  const caught = () => { ui.seen = changes; if (ui.refresh) ui.refresh(); };
+  const adder = (P, e, add) => { if (!both()) return ''; const on = mine().has(P.key(e)), b = btn(on ? '\u2605 In the plan' : add, () => toggle(P, e), 'go plan'); b.setAttribute('aria-pressed', on); if (on) b.title = 'Take it out of the plan'; return h('p', {}, b); };
+  const star = (P, e) => mine().has(P.key(e)) ? '\u2605 ' : '';
+  const points = n => n === 0 ? 'free' : n === 1 ? '1 point' : num(n) + ' points';
+  const spellLink = (P, e) => btn(star(P, e) + e.name, () => go('spells', e.id), 'link'), rankLink = (P, e, said) => btn(star(P, e) + (said || e.name), () => go('masteries', e.line.first.id), 'link');
+  const forWho = e => me.cls >= 0 || e.classes === 32767 ? '' : E.names(e.classes, E.Classes, 'All classes') + ':  ';
+  const stacks = k => k[2] > 1 ? `stacks to ${num(k[2])}` : "doesn't stack";
+  const gains = (l, n = 3) => { const all = E.uniq(l.ranks.flatMap(r => r.linked).filter(s => E.fits(s.classes, me.cls)).map(s => s.name)); return all.length ? 'Gives ' + all.slice(0, n).join(', ') + (all.length > n ? ` and ${all.length - n} more` : '') : ''; };
+  const spellRow = (P, e, plan, tab) => { const s = P.soldTo(e, me.cls)[0]; return { tab: tab || 'spells', id: (tab ? 's' : '') + e.id, level: e.level, name: e.name, mark: plan.has(P.key(e)) ? '\u2605 planned' : '', from: E.cap(E.Plans.waysSaid(P.ways(e, me.cls))) + (s ? s[0] > 0 ? `, ${num(s[0])} tunar` : ', free' : ''), text: forWho(e) + e.text + (e.row.k ? '  \u00b7  ' + stacks(e.row.k) : '') }; };
+  const lineRow = (P, l, plan, tab) => { const have = l.ranks.filter(r => plan.has(P.key(r))).length, n = l.ranks.length; return { tab: tab || 'masteries', id: (tab ? 'm' : '') + l.first.id, level: l.first.level, name: l.name, mark: !have ? '' : n === 1 ? '\u2605 planned' : `\u2605 ${have} of ${n} planned`, from: (n > 1 ? `${n} ranks to level ${l.ranks[n - 1].level}  \u00b7  ` : '') + E.cap(points(l.points)), text: [forWho(l.first) + l.first.text, [l.first.adds && (n > 1 ? 'Rank 1: ' : '') + l.first.adds, gains(l)].filter(Boolean).join('  \u00b7  ')] }; };
+
+  function spellPage({ S, Q, M, P }, id) {
+    const e = M.spells.get(+id); if (!e) return h('p', {}, 'There is no such spell.');
+    const s = e.row, stand = n => { const p = S.people[n]; return p ? h('li', {}, p[0], ' ', (p[1] || []).slice(0, 3).map(w => place(p[0], w))) : null; }, ways = P.ways(e, me.cls);
+    const ours = (s.q || []).filter(n => S.quests[n] && E.fits(S.quests[n].c, me.cls) && E.fits(S.quests[n].r, me.race)), from = e.linked.filter(m => M.fits(m, me.cls, me.race)), lost = (P.takenBy.get(e) || []).filter(m => M.fits(m, me.cls, me.race));
+    const races = E.Races.map((_, r) => r).filter(r => M.fits(e, -1, r));
+    return [
+      h('h2', {}, e.name), h('p', { class: 'dim' }, [`Level ${e.level}`, E.names(s.c, E.Classes, 'All classes'), races.length === 10 ? '' : races.map(r => E.Races[r]).sort().join(', ') + ' only'].filter(Boolean).join('  \u00b7  ')),
+      M.fits(e, me.cls, me.race) ? '' : h('p', { class: 'bad' }, `Not for ${a(who())}.`),
+      h('p', {}, e.text), e.story && e.story !== e.text ? h('p', { class: 'said' }, e.story) : '', h('p', { class: 'dim' }, E.Plans.facts(e)),
+      s.k ? part('What it makes', h('p', {}, `${s.k[1]}, ${s.k[0]} at a time`), h('p', {}, s.k[2] > 1 ? `Stacks to ${num(s.k[2])}. You can carry one stack of it.` : "Doesn't stack: each one takes its own space."), h('p', {}, s.k[3] ? 'You can trade it or sell it.' : 'No trade: only you can use the ones you make.')) : '',
+      adder(P, e, 'Add to plan'),
+      ways & 1 ? part('Where to get it', h('p', {}, 'Every character has it from the start.')) : '',
+      P.soldTo(e, me.cls).map(v => part(v[0] > 0 ? `Buy it for ${num(v[0])} tunar` : 'Free from a merchant', h('p', { class: 'dim' }, v[0] > 0 ? 'The usual price: a merchant may ask a little more or less.' : 'The merchant asks nothing for it.'), h('ul', {}, v[1].map(stand)))),
+      part('From a quest', (s.q || []).length ? ours.length ? h('ul', {}, ours.map(n => questLink(Q, n) || h('li', {}, `${S.quests[n].n}, level ${S.quests[n].l}`))) : h('p', { class: 'bad' }, `The quest is not for ${a(who())}.`) : ''),
+      part('From a mastery', (from.length ? from : e.linked.slice(0, 1)).length ? h('ul', {}, (from.length ? from : e.linked.slice(0, 1)).map(m => h('li', {}, rankLink(P, m), h('span', { class: 'dim' }, ` level ${m.level}, ${points(m.points)}`)))) : ''),
+      part('Lost to a mastery', lost.length ? h('ul', {}, lost.map(m => { const w = M.swaps(m, me.cls, me.race).find(x => x.from && x.from.which.includes(e)); return h('li', {}, rankLink(P, m), ' takes it away', w && w.to ? [h('span', {}, '. You get '), spellLink(P, w.to), ' for it.'] : '.'); })) : ''),
+      part('Dropped by', (s.f || []).length ? h('ul', {}, s.f.map(stand)) : ''),
+      ways === 64 ? part("Where it's from isn't known", h('p', { class: 'dim' }, "No merchant, quest or mastery in the server's data gives it." + ({ q: " Fan-made lists say it's from a quest.", v: ' Fan-made lists say merchants sold it.', m: " Fan-made lists say it's from a class mastery.", e: " Fan-made lists say it's from the level 60 epic.", x: " Fan-made lists say it's from a master class." }[s.h] || ''))) : ''
+    ];
+  }
+
+  function masteryPage({ Q, M, P }, id) {
+    const e0 = M.ranks.get(+id); if (!e0) return h('p', {}, 'There is no such mastery.');
+    const l = e0.line, f = l.first, open = M.parts(l, me.cls, me.race), plan = mine();
+    const swap = ({ from: x, to: b }) => h('li', {}, x && b ? [`Level ${x.level}${b.own !== x.level ? ` to ${b.own}` : ''}: ${x.name} \u2192 `, spellLink(P, b)] : b ? ['Gives ', spellLink(P, b), h('span', { class: 'dim' }, ` level ${b.own}`)] : ['Takes away ', x.which.length ? spellLink(P, x.which[0]) : x.name, h('span', { class: 'dim' }, ` level ${x.level}`)], b && b.text ? h('div', { class: 'dim' }, b.text) : '');
+    const rank = e => {
+      const all = M.before(e, me.cls, me.race), swaps = M.swaps(e, me.cls, me.race), first = new Map(); for (const b of all) if (b.line !== l) { if (!first.has(b.line)) first.set(b.line, []); first.get(b.line).push(b); }
+      const fit = e.quests.filter(q => E.fits(M.quests[q].c, me.cls) && E.fits(M.quests[q].r, me.race)), qs = (fit.length ? fit : e.quests.slice(0, 1)).slice(0, 4);
+      return [h('h3', {}, l.ranks.length > 1 ? e.name : 'Cost and needs'), h('p', {}, `Level ${e.level}  \u00b7  ${points(e.points)}`), e.facts.length ? h('p', { class: 'dim' }, E.cap(e.facts.join('  \u00b7  '))) : '',
+        e.text && e.text !== f.text ? h('p', {}, e.text) : '', e.adds ? h('p', { class: 'good' }, e.adds) : '',
+        swaps.some(s => s.from) ? h('p', { class: 'dim' }, swaps.some(s => s.to) ? 'What you lose, and what you get for it:' : 'What you lose:') : '', swaps.length ? h('ul', {}, swaps.map(swap)) : '',
+        e.guess ? h('p', { class: 'dim' }, "The server's data doesn't say what this rank gives. This is worked out from the abilities' names and levels.") : '',
+        first.size ? [h('p', { class: 'dim' }, 'Get first:'), h('ul', {}, [...first].map(([o, some]) => h('li', {}, rankLink(P, some[0], some.length > 1 ? `${o.name}, ranks 1 to ${some.length}` : some[0].name), h('span', { class: 'dim' }, ` level ${Math.max(...some.map(b => b.level))}, ${points(some.reduce((n, b) => n + b.points, 0))}`))))] : '',
+        qs.length ? [h('p', { class: 'dim' }, e.quests.length > 1 ? 'Quest needed, any that fits:' : 'Quest needed:'), h('ul', {}, qs.map(q => questLink(Q, q) || h('li', {}, `${M.quests[q].n}, level ${M.quests[q].l}`)))] : '',
+        adder(P, e, `Add to plan (${points([...all, e].filter(n => !plan.has(P.key(n))).reduce((n, b) => n + b.points, 0))})`)];
+    };
+    const title = l.master ? l.master === f ? 'Master class' : 'Part of the master class ' + l.master.name : E.Kinds[l.kind] + ' mastery';
+    return [h('h2', { class: 'cm' }, l.name), h('p', { class: 'dim' }, [title, E.names(f.classes, E.Classes, 'All classes'), f.races === 1023 ? '' : E.names(f.races, E.Races, '') + ' only'].filter(Boolean).join('  \u00b7  ')),
+      M.fits(f, me.cls, me.race) ? '' : h('p', { class: 'bad' }, `Not for ${a(who())}.`), f.text ? h('p', {}, f.text) : '', l.ranks.length > 1 ? h('p', { class: 'dim' }, `${l.ranks.length} ranks, ${points(l.points)} in all`) : '',
+      l.ranks.map(rank), part('What it opens up', open.length ? h('ul', {}, open.map(o => h('li', {}, rankLink(P, o.first, o.name), h('span', { class: 'dim' }, ` level ${o.first.level}, ${points(o.points)}`), (t => t ? h('div', { class: 'dim' }, t) : '')(o.first.text || o.first.adds)))) : '')];
+  }
+
+  async function spellTab() {
+    const B = await books(), { M, P } = B;
+    const text = field('Search spells: a name, what it does or who sells it', () => fill()), from = number('From level', 1, () => fill()), to = number('To level', 60, () => fill()), source = pick('Where it is from', E.Sources.map(([n, w]) => [w, n]), 0, () => fill());
+    const ui = lister({ hint: 'Click a spell to see what it does and where to get it.', bar: [text, source, h('label', {}, 'Level', from), h('label', {}, 'to', to)], detail: id => spellPage(B, id) });
+    function fill(stay) {
+      const f = P.search(text.value, me.cls, me.race, +source.value, level(from, 1), level(to, 60)), plain = !text.value.trim(), plan = mine(), rows = []; let last = 0;
+      for (const e of f) { if (plain && e.level !== last) rows.push({ heading: 'Level ' + (last = e.level) }); rows.push(spellRow(P, e, plan)); }
+      const all = f.length ? 0 : P.search(text.value, me.cls, me.race, 0, 1, 60).length;
+      ui.fill(rows, f.length ? `${num(f.length)} spell${f.length === 1 ? '' : 's'}${yours()}.` : [`No spells found${yours()}. `, all ? btn(`${num(all)} without the filters`, () => { source.value = 0; from.value = 1; to.value = 60; fill(); }, 'go') : 'Try fewer words.'], stay === true);
+    }
+    ui.refresh = () => { fill(true); ui.again(); };
+    fill(); return ui;
+  }
+
+  async function masteryTab() {
+    const B = await books(), { M, P } = B;
+    const text = field('Search masteries: a name or what it does', () => fill()), from = number('From level', 1, () => fill()), to = number('To level', 60, () => fill());
+    const kind = pick('Kind', [[-1, 'Every kind'], ...E.Kinds.map((n, i) => [i, n]).sort(E.sort(x => x[1]))], -1, () => fill());
+    const ui = lister({ hint: 'Click a mastery to see its ranks, what each costs, what it needs first and what it gives.', bar: [text, kind, h('label', {}, 'Level', from), h('label', {}, 'to', to)], detail: id => masteryPage(B, id) });
+    function fill(stay) {
+      const f = M.search(text.value, me.cls, me.race, +kind.value, level(from, 1), level(to, 60)), plain = !text.value.trim(), plan = mine(), rows = []; let last = '';
+      for (const l of f) {
+        const head = l.master ? 'Master class: ' + l.master.name : l.kind === 3 ? 'Class masteries' : E.Kinds[l.kind] + ' masteries'; if (plain && head !== last) rows.push({ heading: last = head });
+        rows.push(lineRow(P, l, plan));
+      }
+      const all = f.length ? 0 : M.search(text.value, me.cls, me.race).length;
+      ui.fill(rows, f.length ? `${num(f.length)} ${f.length === 1 ? 'mastery' : 'masteries'}${yours()}.${me.cls < 0 ? ' Choose your class at the top to see only your own.' : ''}` : [`No masteries found${yours()}. `, all ? btn(`${num(all)} without the filters`, () => { kind.value = -1; from.value = 1; to.value = 60; fill(); }, 'go') : 'Try fewer words.'], stay === true);
+    }
+    ui.refresh = () => { fill(true); ui.again(); };
+    fill(); return ui;
+  }
+
+  /* ---- stats ---- */
+  async function statTab() {
+    const B = await books(), { M, P } = B, G = E.Guide, c = me.cls, cls = E.Classes[c];
+    const text = field('Search stats: armor, healing, damage, resist or power', () => fill());
+    const numbers = () => {
+      if (c < 0) return [h('p', {}, 'Choose your class at the top first.')];
+      const key = pair(), kept = me.stats[key], v = Array.isArray(kept) && kept.length === 8 ? kept : [1, ...(P.starts(me.race, c) || [60, 60, 60, 60, 60, 60, 60])], out = h('div', { class: 'lines', role: 'status' });
+      const boxes = v.map((n, i) => h('input', { type: 'number', min: i ? 0 : 1, max: i ? 2000 : 60, value: n, on: { input: () => work(true) } }));
+      const work = typed => {
+        const n = boxes.map(b => /^\d+$/.test(b.value.trim()) ? +b.value : -1), bad = n[0] < 1 || n[0] > 60 || n.some(x => x < 0 || x > 2000); out.classList.toggle('bad', bad);
+        if (bad) { out.textContent = 'Level is 1 to 60, and each stat is a number.'; return; }
+        const [lv, ...s] = n, hp = G.hp(c, lv, s[1]), pow = G.powerAt(c, lv, s), res = G.resist(s[4]), cap = G.cap(lv), more = i => G.powerAt(c, lv, s.map((x, k) => k === i ? x + 10 : x)) - pow, [main, other] = G.power(c), over = G.Names.filter((_, i) => s[i] > cap);
+        out.textContent = [`HP:  ${num(hp)}   (10 more STA: +${num(G.hp(c, lv, s[1] + 10) - hp)})`, `Power:  ${num(pow)}   (10 more ${G.Names[main]}: +${num(more(main))}, ${G.Names[other]}: +${num(more(other))})`, `Every resist:  ${res}   (stops about ${Math.round(G.resisted(res))}% of spell damage)`,
+          `Weapon effects go off on:  ${G.weaponProc(s[3])}% of hits`, `Buff effects go off on:  ${G.buffProc(s[5])}% of hits`, over.length ? `${over.join(', ')} over ${cap}: that only counts if you have masteries that raise the limit.` : `The most a stat can be at level ${lv}:  ${cap}, before masteries`].join('\n');
+        if (typed) { me.stats[key] = n; keep(); }
+      };
+      work(false);
+      return [h('h2', {}, 'Check your numbers'), h('p', { class: 'dim' }, 'Type your level and stats as the game shows them, with your gear on.'), h('div', { class: 'numbers' }, boxes.map((b, i) => h('label', {}, i ? G.Names[i - 1] : 'Level', b))), out,
+        h('p', { class: 'dim' }, 'HP and power here are from level and stats alone. HP and power on gear, masteries and buffs come on top. The same goes for resists.'), h('p', { class: 'dim' }, 'From the public server data and code. The live server can have its own settings, so treat small numbers as close, not exact.')];
+    };
+    const ui = lister({
+      bar: [text], hint: () => c < 0 ? [h('p', { class: 'dim' }, 'Click a stat to see what it does and which classes want it.')] : numbers(),
+      detail(id) {
+        if (id === 'me') return numbers();
+        const s = +id, n = G.Names[s]; if (!n) return h('p', {}, 'There is no such stat.');
+        const top = [h('h2', {}, `${G.Full[s]} (${n})`), c < 0 ? '' : [h('p', { class: 'dim' }, `${cls}  \u00b7  ${G.Tiers[G.tier(c, s)]}`), (t => t ? h('p', {}, t) : '')(G.note(c, s))], part('What it does', h('ul', {}, G.does(c, s).map(d => h('li', {}, d[1]))))];
+        if (c < 0) return [top, ['Build it first', 'Worth having', 'For raids at level 60'].map((t, i) => { const w = E.Classes.filter((_, k) => G.tier(k, s) === i).sort(); return w.length ? part(t, h('p', {}, w.join(', '))) : ''; })];
+        const f = G.spells(M, c, me.race, s), raise = M.lines.filter(l => M.fits(l.first, c, me.race) && l.ranks.some(r => P.raises.get(r.id).has(s)));
+        const grows = by => E.uniq(by.map(g => g.percent)).map(p => `${p}% of ${n} to ${E.uniq(by.filter(g => g.percent === p).map(g => g.what)).join(' and ')}`).join(', ');
+        return [top, f.length ? part(`Abilities it makes stronger (${f.length})`, h('p', { class: 'dim' }, `That part of your ${n} is added to what the ability does.`), h('ul', {}, f.slice(0, 12).map(x => h('li', {}, spellLink(P, x.e), h('span', { class: 'dim' }, ` level ${x.e.level}`), h('div', { class: 'dim' }, grows(x.by))))), f.length > 12 ? h('p', { class: 'dim' }, `and ${f.length - 12} more at lower levels.`) : '') : '',
+          part('How high it can go', h('p', {}, `${G.cap(1)} up to level 49, and ${G.cap(50)} from level 50. Gear, training and buffs all count toward that.${raise.length ? ' Masteries can raise it:' : ''}`), raise.length ? h('ul', {}, raise.map(l => h('li', {}, rankLink(P, l.first, l.name), h('span', { class: 'dim' }, `  ${E.Kinds[l.kind].toLowerCase()}, from level ${l.first.level}, ${points(l.points)}${l.ranks.length > 1 ? ` for all ${l.ranks.length} ranks` : ''}`)))) : '')];
+      }
+    });
+    function fill() {
+      const w = text.value.toLowerCase().split(' ').filter(Boolean), rows = [], row = s => {
+        const f = c < 0 ? '' : G.sums(G.spells(M, c, me.race, s));
+        return { tab: 'stats', id: s, name: `${G.Names[s]}  \u00b7  ${G.Full[s]}`, text: [E.cap(G.does(c, s).map(d => d[0]).join(', ')) + '.', f && 'Makes these abilities stronger: ' + f, c < 0 ? '' : G.note(c, s)].filter(Boolean) };
+      };
+      for (let t = 0; t < (c < 0 ? 1 : 4); t++) {
+        const some = (c < 0 ? [0, 1, 2, 3, 4, 5, 6] : G.of(c, t)).map(row).filter(r => w.every(x => (r.name + ' ' + r.text.join(' ')).toLowerCase().includes(x)));
+        if (some.length && c >= 0) rows.push({ heading: G.Tiers[t] }); rows.push(...some);
+      }
+      const none = !rows.length; if (c >= 0 && !w.length) rows.unshift({ tab: 'stats', id: 'me', name: 'Check your numbers', text: 'Type your level and stats to see your HP, power and resists.' });
+      ui.fill(rows, [cannot(P) ? h('span', { class: 'bad' }, cannot(P) + ' ') : '', none ? `No stat here says anything about \u201c${text.value.trim()}\u201d. Try armor, healing, damage, resist or power.` : c < 0 ? 'What each stat does. Choose your class at the top to see what to build.' : `What to build on ${a(cls)}. The order is our suggestion, worked out from the server's own formulas and spells.`]);
+    }
+    fill(); return ui;
+  }
+
+  /* ---- the character planner ---- */
+  async function planTab() {
+    const B = await books(), { M, P } = B, text = field('Search for a spell or mastery to add', () => fill());
+    const ui = lister({
+      bar: [text], detail: id => id[0] === 'm' ? masteryPage(B, id.slice(1)) : spellPage(B, id.slice(1)),
+      hint: () => [h('h2', {}, 'How the planner works'), h('ol', {}, ['Choose your race and class at the top. Each pair keeps its own plan.', 'Search for a spell or mastery, click it, then click \u201cAdd to plan\u201d.', 'A mastery brings along everything it needs first.'].map(t => h('li', {}, t))), h('p', { class: 'dim' }, 'The list adds up your mastery points, the tunar for scrolls, and the level by which you can have it all. Your plans stay in this browser.')]
+    });
+    function fill(stay) {
+      if (!both()) { ui.fill([], 'Choose a race and a class at the top. Each pair keeps its own plan.'); return; }
+      const plan = mine(), all = P.planned(plan), t = text.value.trim(), low = t.toLowerCase(), has = e => !t || e.name.toLowerCase().includes(low) || e.text.toLowerCase().includes(low), rows = [], head = [];
+      if (cannot(P)) head.push(h('span', { class: 'bad' }, cannot(P) + '\n'));
+      const start = P.starts(me.race, me.cls); if (start) head.push(h('span', {}, 'Starts with ' + start.map((n, i) => `${E.Guide.Names[i]} ${n}`).join('  ') + '\n'));
+      if (all.length) {
+        const n = P.points(plan), pay = P.tunar(plan, me.cls), top = E.Plans.most(60), masters = P.masters(plan);
+        head.push([n ? `${num(n)} of ${num(top)} mastery points  \u00b7  ` : '', pay ? [h('span', { class: 'pay' }, `${num(pay)} tunar`), ' at merchants  \u00b7  '] : '', `${n || pay ? 'all' : 'All'} of it possible by level ${Math.min(60, P.by(plan))}`]);
+        if (n > top) head.push(h('span', { class: 'bad' }, `\nThat's ${num(n - top)} points more than a level 60 can have.`));
+        if (masters.length > 1) head.push(h('span', { class: 'bad' }, `\nOnly one master class is allowed: ${masters.join(' or ')}.`));
+        const s = all.filter(e => !e.mastery && has(e)), m = all.filter(e => e.mastery && has(e));
+        if (s.length) rows.push({ heading: 'Spells and abilities' }, ...s.map(e => spellRow(P, e, plan, 'plan')));
+        if (m.length) rows.push({ heading: 'Class masteries, in the order you can buy them' }, ...m.map(e => ({ tab: 'plan', id: 'm' + e.id, level: e.level, name: e.name, from: E.cap(points(e.points)), text: [e.adds, e.linked.length ? 'gives ' + e.linked.map(x => x.name).join(', ') : ''].filter(Boolean).join('  \u00b7  ') || e.text })));
+      } else head.push(`No plan for ${a(who())} yet. Search above for a spell or mastery to add.`);
+      if (t) {
+        const s = M.spellSearch(t, me.cls, me.race).filter(e => !plan.has(P.key(e))), m = M.search(t, me.cls, me.race).filter(l => l.ranks.some(r => !plan.has(P.key(r))));
+        if (s.length) rows.push({ heading: 'Spells to add' }, ...s.map(e => spellRow(P, e, plan, 'plan')));
+        if (m.length) rows.push({ heading: 'Class masteries to add: click one for its ranks' }, ...m.map(l => lineRow(P, l, plan, 'plan')));
+        if (!rows.length) head.splice(0, head.length, `Nothing ${a(who())} can learn matches \u201c${t}\u201d.`);
+      }
+      ui.fill(rows, h('span', { class: 'lines' }, head), stay === true);
+    }
+    ui.refresh = () => { fill(true); ui.again(); };
+    fill(); return ui;
+  }
+
   /* ---- quests ---- */
   let paths = false; // stays when the race or class changes
   async function questTab() {
     const Q = await quests(), I = Q.items;
-    const text = field('Search quests: a name, a person, an item, a place', () => fill()), from = number('From level', 1, () => fill()), to = number('To level', 60, () => fill());
+    const text = field('Search quests: a name, a person, an item, a place. A bad spelling is fine.', () => fill()), from = number('From level', 1, () => fill()), to = number('To level', 60, () => fill());
     const one = l => (l || []).map(i => (i[1] > 1 ? i[1] + ' ' : '') + (I[i[0]] ? I[i[0]][0] + (I[i[0]][1] ? ` (${I[i[0]][1]})` : '') : 'something')).join(', ');
     const prize = g => {
       if (!g) return [];
@@ -89,11 +269,16 @@
       if (pick.length) out.push(h('li', {}, 'Your choice of:', h('ul', {}, pick)));
       return out;
     };
-    const wide = new Set();
+    const wide = new Set(), look = pick('Where to look for the words', [['', 'Everything'], ['name', 'Quest name'], ['person', 'Person'], ['place', 'Place'], ['needs', 'Item needed'], ['gives', 'Reward']], '', () => fill());
+    const hide = h('input', { type: 'checkbox', on: { change: () => { me.hideDone = hide.checked; keep(); fill(); } } }); hide.checked = !!me.hideDone;
+    // what's worth having, in a word each: for the class picked, else for all
+    const sorts = g => !g ? [] : E.uniq([...(g.i || []).map(i => (i[1] > 1 ? i[1] + ' \u00d7 ' : '') + (I[i[0]] ? I[i[0]][0] : 'something')), ...(g.s || []), ...Object.entries(g.c || {}).filter(([c]) => me.cls < 0 || +c === me.cls).flatMap(([, p]) => me.cls < 0 ? ['something for each class'] : sorts(p)), ...(g.o || []).flatMap(sorts)]);
+    // whose alone it is, where the choices at the top don't already say
+    const only = q => { const of = (names, mask) => { const n = names.filter((_, i) => mask >> i & 1).sort(); return n.length === names.length ? '' : n.length > names.length / 2 ? 'not ' + names.filter(x => !n.includes(x)).sort().join(', ') : n.join(', '); }, both = [me.race >= 0 ? '' : of(E.Races, q.r), me.cls >= 0 ? '' : of(E.Classes, q.c)].filter(Boolean); return both.length ? 'For ' + both.join('; ') : ''; };
     const modes = [['By level', false], ['Quest paths', true]].map(([n, p]) => { const b = btn(n, () => { paths = p; modes.forEach(m => m.setAttribute('aria-pressed', m === b)); fill(); }); b.setAttribute('aria-pressed', p === paths); return b; });
     const ui = lister({
       hint: 'Click a quest to see every step, what it needs and what it gives.',
-      bar: [text, h('label', {}, 'Level', from), h('label', {}, 'to', to), ...modes],
+      bar: [text, look, h('label', {}, 'Level', from), h('label', {}, 'to', to), ...modes, h('label', {}, hide, 'Hide done')],
       detail(id) {
         const q = Q.byId.get(+id); if (!q) return h('p', {}, 'There is no such quest.');
         const before = (q.a || []).map(g => h('li', {}, g.map((a, n) => [n ? ' or ' : '', Q.byId.has(a) ? btn(Q.byId.get(a).n, () => go('quests', a), 'link') : 'another quest'])));
@@ -112,7 +297,10 @@
       }
     });
     function fill(stay) {
-      const f = Q.search(text.value, me.cls, me.race, level(from, 1), level(to, 60)), w = E.words(text.value), part = new Map(), rows = [];
+      const w = E.words(text.value), part = new Map(), rows = [], asked = [me.cls, me.race, level(from, 1), level(to, 60)]; let f = Q.search(text.value, ...asked, look.value), meant = '', hidden = 0;
+      if (!f.length && w.length) ({ found: f, meant } = E.close(Q, text.value, ...asked, look.value));
+      if (me.hideDone) { const n = f.length; f = f.filter(q => !me.done[q.i]); hidden = n - f.length; }
+      const closest = meant ? `Nothing is spelled \u201c${text.value.trim()}\u201d. The closest is \u201c${meant}\u201d. ` : '', gone = hidden ? ` ${num(hidden)} done ${hidden === 1 ? 'is' : 'are'} hidden.` : '';
       // the paths: quests that lead one to the next, whole whatever the levels asked for
       let lines = E.lines(Q.search('', me.cls, me.race)).filter(l => l.length >= 3);
       for (const l of lines) l.forEach((q, n) => part.set(q.i, [n, l]));
@@ -122,15 +310,20 @@
         const before = E.uniq((q.a || []).flat().map(a => Q.byId.get(a)).filter(b => b && E.fits(b.c, me.cls) && E.fits(b.r, me.race)).map(b => b.n)), after = before.length && before.length < 3 ? 'comes after ' + before.join(' and ') : '';
         return E.cap([known && p ? `part ${p[0] + 1} of ${p[1].length} of a path` : '', after].filter(Boolean).join(', '));
       };
-      const one = q => { const p = part.get(q.i); rows.push({ tab: 'quests', id: q.i, level: q.l, name: q.n, cost: (q.s || []).reduce((n, s) => n + (s.t || 0), 0), text: [[q.g, q.p && q.p[0] ? at(q.p[0]) : ''].filter(Boolean).join(', '), partOf(q, p)].filter(Boolean).join('  \u00b7  ') }); };
+      const one = q => {
+        const p = part.get(q.i), got = E.uniq((q.s || []).flatMap(s => sorts(s.g)));
+        rows.push({ tab: 'quests', id: q.i, level: q.l, name: q.n, mark: q.again ? 'repeatable' : '', cost: (q.s || []).reduce((n, s) => n + (s.t || 0), 0), from: q.g, text: [Q.where(q), partOf(q, p), only(q), (q.m || []).length ? 'Opens the mastery ' + q.m.join(', ') : '', got.length ? 'Gives ' + got.slice(0, 4).join(', ') + (got.length > 4 ? ` and ${got.length - 4} more` : '') : ''],
+          tick: { on: !!me.done[q.i], label: 'Done: ' + q.n, set: on => { if (on) me.done[q.i] = 1; else delete me.done[q.i]; keep(); if (me.hideDone) fill(true); } } });
+      };
       if (paths && !known) { ui.fill([], 'Choose your race and class at the top to see your quest paths, each whole and in order.'); return; }
       if (paths) {
-        const asked = new Set(f), low = l => Math.min(...l.map(q => q.l));
-        lines = lines.filter(l => l.some(q => asked.has(q))).sort(E.by(low, l => l[0].n));
-        for (const l of lines) { const a = low(l), b = Math.max(...l.map(q => q.l)); rows.push({ heading: `Path: ${l[0].n}  \u00b7  ${a === b ? 'level ' + a : `levels ${a} to ${b}`}  \u00b7  ${l.length} quests in order` }); l.forEach(one); }
-        ui.fill(rows, lines.length ? `${num(lines.length)} quest path${lines.length === 1 ? '' : 's'}${yours()}.` : 'No quest path fits this. \u201cBy level\u201d lists single quests too.'); return;
+        const wanted = new Set(f), low = l => Math.min(...l.map(q => q.l));
+        lines = lines.filter(l => l.some(q => wanted.has(q))).sort(E.by(low, l => l[0].n));
+        for (const l of lines) { const a = low(l), b = Math.max(...l.map(q => q.l)); rows.push({ heading: `Path: ${l[0].n}  \u00b7  ${a === b ? 'level ' + a : `levels ${a} to ${b}`}  \u00b7  ${l.length} quests in order` }); l.filter(q => !me.hideDone || !me.done[q.i]).forEach(one); }
+        ui.fill(rows, lines.length ? `${closest}${num(lines.length)} quest path${lines.length === 1 ? '' : 's'}${yours()}.${gone}` : 'No quest path fits this. \u201cBy level\u201d lists single quests too.'); return;
       }
-      if (w.length) {
+      if (w.length && (meant || look.value)) f.forEach(one);
+      else if (w.length) {
         const found = ['In the quest\u2019s name', 'By who is in it', 'By what it needs or gives', 'In what is said'], ranks = f.map(q => Q.rank(q, w)), many = new Set(ranks).size > 1;
         f.forEach((q, n) => { if (many && ranks[n] !== ranks[n - 1]) rows.push({ heading: found[ranks[n]] + ', by level' }); one(q); });
       } else {
@@ -148,7 +341,11 @@
           one(q);
         }
       }
-      ui.fill(rows, f.length ? `${num(f.length)} quest${f.length === 1 ? '' : 's'}${yours()}` : `No quests found${yours()}. Try fewer words or a wider level range.`, stay === true);
+      const tries = () => {
+        const n = look.value ? Q.search(text.value, ...asked).length : 0, any = Q.search(text.value, me.cls, me.race).length, all = Q.search(text.value).length;
+        return n ? btn(`${num(n)} looking everywhere`, () => { look.value = ''; fill(); }, 'go') : any ? btn(`${num(any)} at any level`, () => { look.value = ''; from.value = 1; to.value = 60; fill(); }, 'go') : all ? `${num(all)} for other races and classes: change yours at the top.` : 'Try fewer words.';
+      };
+      ui.fill(rows, f.length ? `${closest}${num(f.length)} quest${f.length === 1 ? '' : 's'}${yours()}.${gone}` : hidden ? `All ${num(hidden)} are done and hidden.` : [`No quests found${yours()}. `, tries()], stay === true);
     }
     fill(); return ui;
   }
@@ -201,8 +398,14 @@
   /* ---- items ---- */
   async function itemTab() {
     const I = await items(), Q = await quests();
-    const text = field('Search items: a name, a type, or who sells or drops it', () => fill()), upTo = h('input', { type: 'number', min: 0, max: 99, placeholder: 'any', 'aria-label': 'Up to level', on: { input: soon(() => fill()) } });
-    const slot = pick('Where it is worn', [['', 'Worn anywhere'], ...[...E.Slots].sort().map(s => [s, s])], '', () => fill()), stat = pick('Most of a stat', [[-1, 'Any stats'], ...E.Stats.map((s, n) => [n, 'Most ' + s])], -1, () => fill());
+    const text = field('Search items, or who sells or drops them. A bad spelling is fine.', () => fill()), upTo = h('input', { type: 'number', min: 0, max: 99, placeholder: 'any', 'aria-label': 'Up to level', on: { input: soon(() => fill()) } });
+    const slot = pick('Where it is worn', [['', 'Worn anywhere'], ...[...E.Slots].sort().map(s => [s, s])], '', () => fill()), stat = pick('Most of a stat', [[-1, 'Any stats'], ...E.Stats.map((s, n) => [n, 'Most ' + s]).sort(E.sort(x => x[1]))], -1, () => fill());
+    let held = null; // the one kept to compare others with
+    const hold = i => { held = i; fill(true); ui.again(); };
+    const against = (was, now) => part('Compared with ' + was.name, h('div', { class: 'wide', tabindex: 0, role: 'region', 'aria-label': 'Two items side by side' }, h('table', {}, h('thead', {}, h('tr', {}, ['', was.name, now.name, 'Change'].map(c => h('th', { scope: 'col' }, c)))), h('tbody', {}, h('tr', {}, h('th', { scope: 'row' }, 'Level'), h('td', {}, was.level), h('td', {}, now.level), h('td', {})),
+      E.compare(was, now).map(([s, x, y]) => h('tr', {}, h('th', { scope: 'row' }, s), h('td', { class: 'dim' }, x), h('td', {}, y), h('td', { class: y > x ? 'good' : y < x ? 'bad' : 'dim' }, y === x ? 'same' : y > x ? `+${y - x}` : `\u2212${x - y}`)))))),
+      was.slot !== now.slot && (was.slot === 15 || now.slot === 15) && [was, now].every(i => [12, 13, 14, 15].includes(i.slot)) ? h('p', { class: 'dim' }, 'A two-handed weapon also takes the place of your shield or second weapon.') : was.where !== now.where ? h('p', { class: 'dim' }, `These are worn in different places: ${was.where} and ${now.where}.`) : '',
+      h('p', {}, btn('Keep this one instead', () => hold(now), 'go'), btn('Stop comparing', () => hold(null), 'go')));
     const people = (i, k) => (i.from[k] || []).map(n => I.who[n]).filter(Boolean);
     const folk = (i, k) => { const p = people(i, k); return p.length ? [h('ul', {}, p.slice(0, 40).map(w => h('li', {}, w[0], ' ', w.length > 1 ? place(w[0], w.slice(1)) : ''))), p.length > 40 ? h('p', { class: 'dim' }, `and ${p.length - 40} more`) : ''] : ''; };
     const qs = (i, k) => (i.from[k] || []).some(n => Q.byId.has(n)) ? h('ul', {}, i.from[k].map(n => questLink(Q, n))) : '';
@@ -216,14 +419,15 @@
       }, 'go'); box.append(b); return box;
     };
     const ui = lister({
-      hint: 'Click an item to see its stats and where it comes from.', bar: [text, slot, stat, h('label', {}, 'Up to level', upTo)],
+      hint: () => [h('h2', {}, 'Items'), h('p', {}, 'Click an item to see its stats and where it comes from.'), h('p', {}, 'To compare two, open one, click \u201cCompare with another\u201d, then click the other in the list.'), h('p', {}, 'To find an upgrade, choose your class at the top, where it\u2019s worn, and a stat. The most of that stat comes first.')], bar: [text, slot, stat, h('label', {}, 'Up to level', upTo)],
       detail(id) {
         const i = I.all[+id]; if (!i) return h('p', {}, 'There is no such item.');
         return [
           h('h2', {}, i.name),
           h('p', { class: 'dim' }, [i.level ? `Level ${i.level}` : '', i.slot ? i.where : '', i.weapon, i.slot ? E.names(i.classes || 32767, E.Classes, 'All classes') : '', i.slot ? E.names(i.races || 1023, E.Races, 'All races') : ''].filter(Boolean).join('  \u00b7  ')),
-          h('p', {}, E.Items.say(i)), i.text ? h('p', { class: 'said' }, i.text) : '',
+          held && held !== i ? against(held, i) : h('p', {}, E.Items.say(i)), i.text ? h('p', { class: 'said' }, i.text) : '',
           h('p', { class: 'dim' }, [i.flags & 1 ? 'No trade' : '', i.flags & 2 ? 'Lore: you can only have one' : '', i.flags & 4 ? 'No rent: gone after you log out' : '', i.stack > 1 ? `Stacks to ${num(i.stack)}` : ''].filter(Boolean).join('  \u00b7  ')),
+          !held ? btn('Compare with another', () => hold(i), 'go') : held === i ? [h('p', { class: 'good' }, 'Now click another item in the list to compare.'), btn('Stop comparing', () => hold(null), 'go')] : '',
           part(i.price > 0 ? `Sold by, for about ${num(i.price)} tunar` : 'Sold by', folk(i, 's')),
           part('Drops from', (i.from.r || []).map(n => h('p', {}, I.says[n]))),
           part(i.from.r ? 'Also dropped by' : 'Dropped by', folk(i, 'd')),
@@ -235,41 +439,11 @@
         ];
       }
     });
-    function fill() {
-      const f = I.search(text.value, me.cls, slot.value, +stat.value, parseInt(upTo.value, 10) || 0), rows = []; let how = 0;
-      for (const { i, how: w } of f) { if (w !== how) rows.push({ heading: (how = w) === 1 ? 'By who sells or drops it, or its type' : "The app doesn't know where these come from" }); rows.push({ tab: 'items', id: i.id, level: i.level || '', name: i.name, text: [i.weapon || (i.slot ? i.where : ''), E.Items.say(i)].filter(Boolean).join('  \u00b7  ') }); }
-      ui.fill(rows, f.length ? `${num(f.length)} items${me.cls < 0 ? '' : ` a ${E.Classes[me.cls]} can use`}` : 'No items found. Try fewer words, or fewer limits.');
-    }
-    fill(); return ui;
-  }
-
-  /* ---- spells ---- */
-  async function spellTab() {
-    const S = await json('spells'), Q = await quests(), M = await masteries(), byId = new Map(S.spells.map(s => [s.i, s])), cm = new Map(S.cms.filter(m => !(m.e || '').includes('OnlyFor')).map(m => [m.i, m]));
-    const ways = s => [s.b ? 'you start with it' : '', s.v ? 'sold by merchants' : '', s.q ? 'from a quest' : '', (s.m || []).some(m => cm.has(m)) ? 'from a mastery' : '', s.f ? 'dropped' : ''].filter(Boolean).join(', ');
-    const text = field('Search spells: a name or what it does', () => fill()), upTo = h('input', { type: 'number', min: 1, max: 60, placeholder: 'any', 'aria-label': 'Up to level', on: { input: soon(() => fill()) } });
-    const stand = n => { const p = S.people[n]; return p ? h('li', {}, p[0], ' ', (p[1] || []).slice(0, 3).map(a => place(p[0], a))) : null; };
-    const ui = lister({
-      hint: 'Click a spell to see what it does and where to get it.', bar: [text, h('label', {}, 'Up to level', upTo)],
-      detail(id) {
-        const s = byId.get(+id); if (!s) return h('p', {}, 'There is no such spell.');
-        const mine = (s.v || []).filter(v => E.fits(v.length > 2 ? v[2] : s.c, me.cls)), sold = mine.length ? mine : s.v || [];
-        return [
-          h('h2', {}, s.n), h('p', { class: 'dim' }, [`Level ${s.l}`, E.names(s.c, E.Classes, 'All classes'), ['Yourself', 'One target', 'Your group', 'Your pet'][s.s], s.p ? `${num(s.p)} power` : ''].filter(Boolean).join('  \u00b7  ')),
-          h('p', {}, M.spells.get(s.i).text), (t => t && t !== M.spells.get(s.i).text ? h('p', { class: 'said' }, t) : '')(M.spells.get(s.i).story),
-          me.cls >= 0 && !E.fits(s.c, me.cls) ? h('p', { class: 'bad' }, `A ${E.Classes[me.cls]} can't use this one.`) : '',
-          s.b ? part('Where to get it', h('p', {}, 'You start with it.')) : '',
-          sold.map(v => part(`Sold for ${num(v[0])} tunar`, h('ul', {}, v[1].map(stand)))),
-          part('From a quest', (s.q || []).length ? h('ul', {}, s.q.map(n => Q.byId.has(n) ? questLink(Q, n) : S.quests[n] ? h('li', {}, `${S.quests[n].n}, level ${S.quests[n].l}`) : null)) : ''),
-          part('From a mastery', (s.m || []).some(m => cm.has(m)) ? h('ul', {}, s.m.filter(m => cm.has(m)).map(m => h('li', {}, btn(cm.get(m).n, () => go('masteries', M.ranks.get(m).line.first.id), 'link'), h('span', { class: 'dim' }, ` level ${cm.get(m).l}, ${points(cm.get(m).o)}`)))) : ''),
-          part('Dropped by', (s.f || []).length ? h('ul', {}, s.f.map(stand)) : ''),
-          ways(s) ? '' : h('p', { class: 'dim' }, s.h || "The app doesn't know where this comes from.")
-        ];
-      }
-    });
-    function fill() {
-      const f = M.spellSearch(text.value, me.cls, me.race, 1, parseInt(upTo.value, 10) || 60).map(e => e.row);
-      ui.fill(f.map(s => ({ tab: 'spells', id: s.i, level: s.l, name: s.n, text: ways(s) || M.spells.get(s.i).text })), f.length ? `${num(f.length)} spell${f.length === 1 ? '' : 's'}${yours()}` : 'No spells found. Try fewer words.');
+    function fill(stay) {
+      const look = t => I.search(t, me.cls, slot.value, +stat.value, parseInt(upTo.value, 10) || 0), rows = []; let f = look(text.value), how = 0, meant = '';
+      if (!f.length && text.value.trim() && (meant = E.meantItem(I, text.value))) f = look(meant);
+      for (const { i, how: w } of f) { if (w !== how) rows.push({ heading: (how = w) === 1 ? 'By who sells or drops it, or its type' : "The app doesn't know where these come from" }); rows.push({ tab: 'items', id: i.id, level: i.level || '', name: i.name, mark: i === held ? 'comparing' : '', from: i.weapon || (i.slot ? i.where : ''), text: E.Items.say(i) }); }
+      ui.fill(rows, f.length ? `${meant ? `Nothing is spelled \u201c${text.value.trim()}\u201d. The closest is \u201c${meant}\u201d. ` : ''}${num(f.length)} item${f.length === 1 ? '' : 's'}${me.cls < 0 ? '' : ` ${a(E.Classes[me.cls])} can use`}.` : 'No items found. Try fewer words, or fewer limits.', stay === true);
     }
     fill(); return ui;
   }
@@ -306,47 +480,6 @@
         rows.push({ tab: 'crafting', id: g.key, name: g.name || 'No gem', text: [!g.name ? 'Only the metal or cloth and a mold or pattern' : sum ? (makes[0].adds ? 'Adds ' : 'Finished items have ') + sum + (low === high ? '' : ` at level ${high}`) : 'Adds no stats', low === high ? `level ${low} items` : `level ${low} to ${high} items`].join('  \u00b7  ') });
       }
       ui.fill(rows, f.length ? 'Pick your item\u2019s level to see exactly what a gem adds. Click a gem for its recipes.' + (s < 0 || s === 18 ? '' : ` The most ${E.CraftStats[s].toLowerCase().replace('hp', 'HP').replace('(ac)', '(AC)')} is first.`) : 'Nothing matches with these filters.');
-    }
-    fill(); return ui;
-  }
-
-  /* ---- masteries ---- */
-  const points = n => n === 0 ? 'free' : n === 1 ? '1 point' : num(n) + ' points';
-  async function masteryTab() {
-    const M = await masteries(), Q = await quests();
-    const text = field('Search masteries: a name or what it does', () => fill()), from = number('From level', 1, () => fill()), to = number('To level', 60, () => fill());
-    const kind = pick('Kind', [[-1, 'Every kind'], ...E.Kinds.map((n, i) => [i, n]).sort(E.sort(x => x[1]))], -1, () => fill());
-    const link = (m, said) => btn(said || m.name, () => go('masteries', m.line.first.id), 'link'), spell = s => btn(s.name, () => go('spells', s.id), 'link');
-    const swap = ({ from: a, to: b }) => h('li', {}, a && b ? [`Level ${a.level}${b.own !== a.level ? ` to ${b.own}` : ''}: ${a.name} \u2192 `, spell(b)] : b ? ['Gives ', spell(b), h('span', { class: 'dim' }, ` level ${b.own}`)] : ['Takes away ', a.which.length ? spell(a.which[0]) : a.name, h('span', { class: 'dim' }, ` level ${a.level}`)], b && b.text ? h('div', { class: 'dim' }, b.text) : '');
-    const rank = (l, e) => {
-      const swaps = M.swaps(e, me.cls, me.race), first = new Map(); for (const b of M.before(e, me.cls, me.race)) if (b.line !== l) { if (!first.has(b.line)) first.set(b.line, []); first.get(b.line).push(b); }
-      const fit = e.quests.filter(q => E.fits(M.quests[q].c, me.cls) && E.fits(M.quests[q].r, me.race)), qs = (fit.length ? fit : e.quests.slice(0, 1)).slice(0, 4);
-      return [h('h3', {}, l.ranks.length > 1 ? e.name : 'Cost and needs'), h('p', {}, `Level ${e.level}  \u00b7  ${points(e.points)}`), e.facts.length ? h('p', { class: 'dim' }, E.cap(e.facts.join('  \u00b7  '))) : '',
-        e.text && e.text !== l.first.text ? h('p', {}, e.text) : '', e.adds ? h('p', { class: 'good' }, e.adds) : '',
-        swaps.some(s => s.from) ? h('p', { class: 'dim' }, swaps.some(s => s.to) ? 'What you lose, and what you get for it:' : 'What you lose:') : '', swaps.length ? h('ul', {}, swaps.map(swap)) : '',
-        e.guess ? h('p', { class: 'dim' }, "The server's data doesn't say what this rank gives. This is worked out from the abilities' names and levels.") : '',
-        first.size ? [h('p', { class: 'dim' }, 'Get first:'), h('ul', {}, [...first].map(([o, all]) => h('li', {}, link(all[0], all.length > 1 ? `${o.name}, ranks 1 to ${all.length}` : all[0].name), h('span', { class: 'dim' }, ` level ${Math.max(...all.map(b => b.level))}, ${points(all.reduce((n, b) => n + b.points, 0))}`))))] : '',
-        qs.length ? [h('p', { class: 'dim' }, e.quests.length > 1 ? 'Quest needed, any that fits:' : 'Quest needed:'), h('ul', {}, qs.map(q => questLink(Q, q) || h('li', {}, `${M.quests[q].n}, level ${M.quests[q].l}`)))] : ''];
-    };
-    const title = l => l.master ? l.master === l.first ? 'Master class' : 'Part of the master class ' + l.master.name : E.Kinds[l.kind] + ' mastery';
-    const ui = lister({
-      hint: 'Click a mastery to see its ranks, what each costs, what it needs first and what it gives.', bar: [text, kind, h('label', {}, 'Level', from), h('label', {}, 'to', to)],
-      detail(id) {
-        const e = M.ranks.get(+id); if (!e) return h('p', {}, 'There is no such mastery.');
-        const l = e.line, f = l.first, open = M.parts(l, me.cls, me.race);
-        return [h('h2', {}, l.name), h('p', { class: 'dim' }, [title(l), E.names(f.classes, E.Classes, 'All classes'), f.races === 1023 ? '' : E.names(f.races, E.Races, '') + ' only'].filter(Boolean).join('  \u00b7  ')),
-          M.fits(f, me.cls, me.race) ? '' : h('p', { class: 'bad' }, `Not${yours()}.`), f.text ? h('p', {}, f.text) : '', l.ranks.length > 1 ? h('p', { class: 'dim' }, `${l.ranks.length} ranks, ${points(l.points)} in all`) : '',
-          l.ranks.map(r => rank(l, r)), part('What it opens up', open.length ? h('ul', {}, open.map(o => h('li', {}, link(o.first, o.name), h('span', { class: 'dim' }, ` level ${o.first.level}, ${points(o.points)}`), (t => t ? h('div', { class: 'dim' }, t) : '')(o.first.text || o.first.adds)))) : '')];
-      }
-    });
-    function fill() {
-      const f = M.search(text.value, me.cls, me.race, +kind.value, level(from, 1), level(to, 60)), plain = !text.value.trim(), rows = []; let last = '';
-      for (const l of f) {
-        const head = l.master ? 'Master class: ' + l.master.name : l.kind === 3 ? 'Class masteries' : E.Kinds[l.kind] + ' masteries'; if (plain && head !== last) rows.push({ heading: last = head });
-        const all = E.uniq(l.ranks.flatMap(r => r.linked).filter(s => E.fits(s.classes, me.cls)).map(s => s.name)), gains = all.length ? 'Gives ' + all.slice(0, 3).join(', ') + (all.length > 3 ? ` and ${all.length - 3} more` : '') : '';
-        rows.push({ tab: 'masteries', id: l.first.id, level: l.first.level, name: l.name, text: [l.ranks.length > 1 ? l.ranks.length + ' ranks' : '', points(l.points), gains || l.first.adds || l.first.text].filter(Boolean).join('  \u00b7  ') });
-      }
-      ui.fill(rows, f.length ? `${num(f.length)} masteries${yours()}${me.cls < 0 ? '. Choose your class at the top to see only your own.' : ''}` : `No masteries found${yours()}. Try fewer words or a wider level range.`);
     }
     fill(); return ui;
   }
@@ -443,18 +576,23 @@
 
   /* ---- about ---- */
   async function aboutTab() {
-    const a = (href, t) => h('a', { href }, t);
+    const link = (href, t) => h('a', { href }, t);
     main.replaceChildren(h('div', { class: 'scroll' }, h('div', { class: 'prose' },
-      h('h2', {}, 'About the browser version'),
-      h('p', {}, `The EQOA Companion App without a download. It uses the same data as version ${V} of the Windows app.`),
-      h('p', {}, h('b', {}, "Map tracking doesn't work here. "), 'A web page cannot see your game, so following your character, walking directions, game windows and floor plans need the ', a('/#app', 'free Windows app'), '. So do the character planner and the stats guide for now.'),
-      h('p', {}, 'Your race, class, standings and raid ticks are kept in this browser only. There is no sign-in and there are no ads.'),
+      h('h2', {}, 'Help'),
+      h('p', {}, `This is the EQOA Companion App without a download. It has the same tabs and the same data as version ${V} of the Windows app.`),
+      h('h3', {}, 'Start here'),
+      h('p', {}, 'Choose your race and class at the top. Every tab then shows what is yours.'),
+      h('ul', {}, [['Map', 'towns, camps, vendors and travel'], ['Quest search', 'every step, with what it needs and gives. Tick the ones you have done'], ['Item search', 'where everything comes from, and two items side by side'], ['Spells', 'what each does and where to get it'], ['Masteries', 'what each rank costs, needs and gives'], ['Stats', 'what each stat does for your class, and a check of your own numbers'], ['Character planner', 'what you want to learn, with the points, tunar and level it takes'], ['Tradeskills', 'what every gem adds, and every recipe'], ['Weres', 'how to become one, and what each form gives'], ['Factions', 'where to raise one, and where you lose it'], ['Raids', 'every raid boss. Tick the ones you have killed']].map(([n, d]) => h('li', {}, h('b', {}, n + ': '), d + '.'))),
+      h('h3', {}, 'What only the app can do'),
+      h('p', {}, h('b', {}, "Map tracking doesn't work here. "), 'A web page cannot see your game. The ', link('/#app', 'free Windows app'), ' follows your character on the map, shows the way to a place, has floor plans, tracks the quests on your screen and looks after your game windows.'),
+      h('h3', {}, 'Your choices and the data'),
+      h('p', {}, 'Your race, class, plans, numbers, standings and ticks are kept in this browser only. They are not shared with the Windows app. There is no sign-in and there are no ads.'),
       h('p', {}, "The data is from the server's open data of December 2026. The live game may have changed since."),
       h('h3', {}, 'Credits and licence'),
-      h('p', {}, 'Copyright \u00a9 2026-2027 Malfunction Labs. Free software under the ', a('LICENSE.txt', 'GNU AGPL, version 3 or later'), ', without any warranty. ', a('https://github.com/MalfunctionLabs/eqoa-compendium/tree/main/app', 'Source code on GitHub'), '; this page\u2019s own files are ', a('core.js', 'core.js'), ', ', a('books.js', 'books.js'), ', ', a('app.js', 'app.js'), ' and ', a('style.css', 'style.css'), '.'),
-      h('p', {}, 'Built on the open ', a('https://github.com/DabDavis/eqoa-rust-client-vanilla', 'EQOA client'), ' and ', a('https://github.com/DabDavis/eqoa-server', 'server'), ' by DabDavis and contributors, whose client drew the map pictures, and ', a('https://github.com/Jadiction/EQOA-Data', 'EQOA-Data'), ' by Jadiction. ', a('NOTICE.txt', 'Full notices'), '.'),
+      h('p', {}, 'Copyright \u00a9 2026-2027 Malfunction Labs. Free software under the ', link('LICENSE.txt', 'GNU AGPL, version 3 or later'), ', without any warranty. ', link('https://github.com/MalfunctionLabs/eqoa-compendium/tree/main/app', 'Source code on GitHub'), '; this page\u2019s own files are ', link('core.js', 'core.js'), ', ', link('books.js', 'books.js'), ', ', link('plans.js', 'plans.js'), ', ', link('app.js', 'app.js'), ' and ', link('style.css', 'style.css'), '.'),
+      h('p', {}, 'Built on the open ', link('https://github.com/DabDavis/eqoa-rust-client-vanilla', 'EQOA client'), ' and ', link('https://github.com/DabDavis/eqoa-server', 'server'), ' by DabDavis and contributors, whose client drew the map pictures, and ', link('https://github.com/Jadiction/EQOA-Data', 'EQOA-Data'), ' by Jadiction. ', link('NOTICE.txt', 'Full notices'), '.'),
       h('p', { class: 'dim' }, 'An unofficial fan project. It is not made, approved or supported by the owners of EverQuest or by the EQOA Classic team. EverQuest and EverQuest Online Adventures belong to their owners.'),
-      h('p', {}, 'Found something wrong? ', a('mailto:eqoa@malfunctionlabs.com', 'eqoa@malfunctionlabs.com')))));
+      h('p', {}, 'Found something wrong? ', link('mailto:eqoa@malfunctionlabs.com', 'eqoa@malfunctionlabs.com')))));
     return { open() {} };
   }
 
@@ -476,7 +614,8 @@
     const find = field('Find a town, zone, camp or person', () => search());
     const toggles = h('div', { class: 'layers' }, layers.map(([k, n, c]) => { const b = btn(n, () => { const i = me.layers.indexOf(k); if (i < 0) me.layers.push(k); else me.layers.splice(i, 1); keep(); b.setAttribute('aria-pressed', i < 0); draw(); }); b.setAttribute('aria-pressed', me.layers.includes(k)); if (c) b.style.setProperty('--c', c); return b; }));
     const box = h('div', { class: 'map' }, canvas, hits, h('div', { class: 'ctl' }, h('button', { type: 'button', 'aria-label': 'Zoom in', on: { click: () => zoom(1.6) } }, '+'), h('button', { type: 'button', 'aria-label': 'Zoom out', on: { click: () => zoom(1 / 1.6) } }, '\u2212'), h('button', { type: 'button', 'aria-label': 'Show the whole land', on: { click: () => whole(v.w) } }, '\u2922')), card);
-    main.replaceChildren(h('div', { class: 'bar' }, world, find, toggles), box);
+    const nod = me.nod ? '' : h('div', { class: 'nod' }, h('p', {}, h('b', {}, 'Want a better map experience? Try out the app, it\u2019s free!'), ' It follows your character and shows you the way there. ', h('a', { href: '/#app' }, 'Get the app')), h('button', { type: 'button', 'aria-label': 'Close this', on: { click: () => { me.nod = 1; keep(); nod.remove(); } } }, '\u00d7'));
+    main.replaceChildren(...[h('div', { class: 'bar' }, world, find, toggles), nod, box].filter(Boolean));
 
     const v = { w: 0, x: 0, z: 0, s: .05 }; let pin = null, W = 0, H = 0, asked = 0;
     const pictures = new Map();
@@ -554,7 +693,8 @@
   }
 
   /* ---- tabs ---- */
-  const tabs = { map: ['Map', mapTab], quests: ['Quests', questTab], factions: ['Factions', factionTab], items: ['Items', itemTab], crafting: ['Crafting', craftTab], spells: ['Spells', spellTab], masteries: ['Masteries', masteryTab], weres: ['Weres', wereTab], raids: ['Raids', raidTab], about: ['About', aboutTab] };
+  // named and ordered as in the Windows app; the addresses stay as they were
+  const tabs = { map: ['Map', mapTab], quests: ['Quest search', questTab], items: ['Item search', itemTab], spells: ['Spells', spellTab], masteries: ['Masteries', masteryTab], stats: ['Stats', statTab], plan: ['Character planner', planTab], crafting: ['Tradeskills', craftTab], weres: ['Weres', wereTab], factions: ['Factions', factionTab], raids: ['Raids', raidTab], about: ['Help', aboutTab] };
   let tab = '', ui = null, turn = 0;
   for (const [k, t] of Object.entries(tabs)) $('tabs').append(h('a', { href: '#' + k, 'data-tab': k }, t[0]));
   const left = {}, rolls = () => main.querySelector('.list, .scroll'); // each tab as it was left
@@ -566,14 +706,14 @@
       if (again === true) for (const k in left) delete left[k];
       tab = next; ui = null; document.title = `${tabs[tab][0]} - EQOA Companion App`;
       for (const a of $('tabs').children) if (a.dataset.tab === tab) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else a.removeAttribute('aria-current');
-      if (left[tab]) { ui = left[tab].ui; main.replaceChildren(...left[tab].nodes); const r = rolls(); if (r) r.scrollTop = left[tab].roll; }
+      if (left[tab]) { ui = left[tab].ui; main.replaceChildren(...left[tab].nodes); const r = rolls(); if (r) r.scrollTop = left[tab].roll; if (ui.refresh && ui.seen !== changes) caught(); }
       else try {
         main.replaceChildren(h('p', { class: 'wait', role: 'status' }, 'Loading\u2026'));
         L = await lands(); if (mine !== turn) return;
         // what a tab needs is fetched before it draws, so a slow one can't draw over a newer one
-        const need = { quests: [quests], factions: [factions, quests], items: [items, quests], crafting: [crafts], spells: [masteries, quests], masteries: [masteries, quests], weres: [() => json('weres'), quests], raids: [() => json('raids')], map: [() => json('travel'), () => json('camps'), () => json('vendors')], about: [] }[tab];
+        const need = { quests: [quests], factions: [factions, quests], items: [items, quests], crafting: [crafts], spells: [books], masteries: [books], stats: [books], plan: [books], weres: [() => json('weres'), quests], raids: [() => json('raids')], map: [() => json('travel'), () => json('camps'), () => json('vendors')], about: [] }[tab];
         await Promise.all(need.map(f => f())); if (mine !== turn) return;
-        const made = await tabs[tab][1](); if (mine !== turn) return; ui = made;
+        const made = await tabs[tab][1](); if (mine !== turn) return; ui = made; ui.seen = changes;
       } catch (e) {
         if (mine !== turn) return; console.error(e);
         main.replaceChildren(h('p', { class: 'wait' }, 'This could not be loaded. Check your connection. ', btn('Try again', () => route(true)))); return;

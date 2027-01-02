@@ -33,7 +33,7 @@
   /* ---- quests ---- */
   class Quests {
     constructor(rows, lands) {
-      this.items = rows.items; this.all = rows.quests; this.byId = new Map(this.all.map(q => [q.i, q])); this.next = new Map();
+      this.lands = lands; this.items = rows.items; this.all = rows.quests; this.byId = new Map(this.all.map(q => [q.i, q])); this.next = new Map();
       for (const q of this.all) for (const a of uniq((q.a || []).flat())) { if (!this.next.has(a)) this.next.set(a, []); this.next.get(a).push(q); }
       const item = i => this.items[i] ? this.items[i][0] : '';
       const inside = g => !g ? [] : [...(g.i || []).map(i => item(i[0])), ...(g.s || []), ...Object.values(g.c || {}).concat(g.o || []).flatMap(inside)];
@@ -42,14 +42,27 @@
         q._name = plain(q.n);
         q._who = plain(uniq([q.g, ...s.map(x => x.w || '')]).join(' '));
         q._things = plain(uniq([...s.flatMap(x => [...(x.i || []).map(i => item(i[0])), ...inside(x.g)]), ...(q.m || [])]).join(' '));
-        q._all = [q._name, q._who, q._things, plain(q.o || ''), plain(s.map(x => x.j || '').join(' ')), plain(uniq(places.flatMap(p => [p[3], lands.name(p[0], p[1], p[2])])).join(' '))].join(' ');
+        q._needs = plain(uniq(s.flatMap(x => (x.i || []).map(i => item(i[0])))).join(' '));
+        q._gives = plain(uniq([...s.flatMap(x => inside(x.g)), ...(q.m || [])]).join(' '));
+        q._towns = plain(uniq(places.flatMap(p => [p[3], lands.name(p[0], p[1], p[2])])).join(' '));
+        q._all = [q._name, q._who, q._things, plain(q.o || ''), plain(s.map(x => x.j || '').join(' ')), q._towns].join(' ');
       }
+    }
+    /** The words of one part of a quest: its name, people, places, what it needs or gives; with no part, of all of it. */
+    in(q, look) { return { name: q._name, person: q._who, place: q._towns, needs: q._needs, gives: q._gives }[look] ?? q._all; }
+    /** "Starts in Blakedown (E9), goes to Mayfly Glade (E10)". Of many places a step has, the nearest to who gives it. */
+    where(q) {
+      const called = p => p ? this.lands.called(p[0], p[1], p[2], p[3] || '') : '', home = (q.p || [])[0], start = called(home), to = [];
+      const far = p => p[0] === home[0] ? Math.hypot(p[1] - home[1], p[2] - home[2]) : 1e9;
+      for (const s of q.s || []) { const all = s.p || []; if (!all.length) continue; const t = called(home ? all.reduce((a, b) => far(b) < far(a) ? b : a) : all[0]); if (t && t !== start && !to.includes(t)) to.push(t); }
+      const goes = to.length ? 'goes to ' + to.slice(0, 3).join(', ') + (to.length > 3 ? ` and ${to.length - 3} more` : '') : '';
+      return start ? 'Starts in ' + start + (goes && ', ' + goes) : goes && 'G' + goes.slice(1);
     }
     rank(q, w) { const has = s => w.every(x => s.includes(x)); return !w.length || has(q._name) ? 0 : has(q._who) ? 1 : has(q._things) ? 2 : 3; }
     /** By name first, then who is in it, what it needs or gives, then what is said; each by level. */
-    search(text, cls = -1, race = -1, from = 1, to = 60) {
+    search(text, cls = -1, race = -1, from = 1, to = 60, look = '') {
       const w = words(text);
-      return this.all.filter(q => q.l >= from && q.l <= to && fits(q.c, cls) && fits(q.r, race) && w.every(x => q._all.includes(x)))
+      return this.all.filter(q => q.l >= from && q.l <= to && fits(q.c, cls) && fits(q.r, race) && w.every(x => this.in(q, look).includes(x)))
         .map(q => ({ q, k: this.rank(q, w) })).sort(by(h => h.k, h => h.q.l, h => h.q.n)).map(h => h.q);
     }
   }
