@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>EQOA Companion App: browser version</title>
+<meta name="description" content="The EQOA Companion App in your browser: map, quests, factions, items, spells and raids for EQOA Classic. Free, no download, no sign-in, no ads. Unofficial fan project.">
+<link rel="canonical" href="https://eqoa.malfunctionlabs.com/app/">
+<link rel="icon" href="../malfunction-labs-logo.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header>
+<a class="name" href="/#app">EQOA Companion App <small>browser version</small></a>
+<nav id="tabs" aria-label="App"></nav>
+<button id="me" type="button" aria-expanded="false" aria-controls="who"></button>
+</header>
+<form id="who" hidden>
+<label>Race <select id="race"></select></label>
+<label>Class <select id="cls"></select></label>
+<label id="homebox">Home city <select id="home"><option value="1">Freeport</option><option value="2">Qeynos</option></select></label>
+<p>Quests, items, spells and factions then show what is yours. Your choices stay in this browser.</p>
+</form>
+<main id="main" tabindex="-1"><p class="wait">Loading&hellip;</p></main>
+<noscript><p class="wait">This page needs JavaScript. The Windows app is at <a href="/#app">eqoa.malfunctionlabs.com</a>.</p></noscript>
+<script src="core.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
