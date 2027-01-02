@@ -28,6 +28,12 @@ test('what to buy first, and what a rank swaps', () => {
   for (const p of X.before) for (const r of p.rows) { const e = M.ranks.get(r.Id); assert.deepEqual(ids(M.before(e, p.cls, p.race)), r.ids, e.name); assert.deepEqual(M.swaps(e, p.cls, p.race).map(s => [s.from ? s.from.name : null, s.from ? s.from.level : null, s.to ? s.to.id : null]), r.swaps, e.name); }
 });
 test('mastery search', () => { for (const s of X.masterySearch) assert.deepEqual(M.search(s.T, s.C, s.R, s.K, s.F, s.To).map(l => l.first.id), s.ids, JSON.stringify([s.T, s.C, s.R, s.K, s.F, s.To])); });
+test('spell and item search, as the kit has them', () => {
+  const K = load(process.env.EQOA_EXAMPLES), I = new (createRequire(import.meta.url)('../core.js').Items)(data('items'));
+  assert.ok(K.spellSearch.length && K.itemSearch.length);
+  for (const s of K.spellSearch) assert.deepEqual(M.spellSearch(s.words, s.cls, s.race, s.from, s.to).slice(0, s.finds.length).map(e => ({ Name: e.name, Level: e.level })), s.finds, JSON.stringify(s.words));
+  for (const s of K.itemSearch) assert.deepEqual(I.search(s.words, s.cls, s.slot, s.stat, s.upTo).slice(0, s.finds.length).map(h => ({ Id: h.i.id, Name: h.i.name, How: h.how })), s.finds, JSON.stringify(s.words));
+});
 test('weres, vampires and Were-Hunters', () => {
   assert.deepEqual(W.paths.map(p => p.k), X.weres.map(p => p.Key));
   const spell = s => [s.n, B.Weres.plain(s), B.Weres.cost(s)];

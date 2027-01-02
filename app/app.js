@@ -76,6 +76,7 @@
   const yours = () => me.cls < 0 && me.race < 0 ? '' : ' for your ' + [me.race < 0 ? '' : E.Races[me.race], me.cls < 0 ? '' : E.Classes[me.cls]].filter(Boolean).join(' ');
 
   /* ---- quests ---- */
+  let paths = false; // stays when the race or class changes
   async function questTab() {
     const Q = await quests(), I = Q.items;
     const text = field('Search quests: a name, a person, an item, a place', () => fill()), from = number('From level', 1, () => fill()), to = number('To level', 60, () => fill());
@@ -88,7 +89,7 @@
       if (pick.length) out.push(h('li', {}, 'Your choice of:', h('ul', {}, pick)));
       return out;
     };
-    const wide = new Set(); let paths = false;
+    const wide = new Set();
     const modes = [['By level', false], ['Quest paths', true]].map(([n, p]) => { const b = btn(n, () => { paths = p; modes.forEach(m => m.setAttribute('aria-pressed', m === b)); fill(); }); b.setAttribute('aria-pressed', p === paths); return b; });
     const ui = lister({
       hint: 'Click a quest to see every step, what it needs and what it gives.',
@@ -115,12 +116,19 @@
       // the paths: quests that lead one to the next, whole whatever the levels asked for
       let lines = E.lines(Q.search('', me.cls, me.race)).filter(l => l.length >= 3);
       for (const l of lines) l.forEach((q, n) => part.set(q.i, [n, l]));
-      const one = q => { const p = part.get(q.i); rows.push({ tab: 'quests', id: q.i, level: q.l, name: q.n, cost: (q.s || []).reduce((n, s) => n + (s.t || 0), 0), text: [[q.g, q.p && q.p[0] ? at(q.p[0]) : ''].filter(Boolean).join(', '), p ? p[0] ? `Part ${p[0] + 1} of ${p[1].length}, after ${p[1][p[0] - 1].n}` : `Part 1 of ${p[1].length}` : ''].filter(Boolean).join('  \u00b7  ') }); };
+      // which part of a path, only for one race and class: without both, a path mixes everyone's quests
+      const known = me.cls >= 0 && me.race >= 0;
+      const partOf = (q, p) => {
+        const before = E.uniq((q.a || []).flat().map(a => Q.byId.get(a)).filter(b => b && E.fits(b.c, me.cls) && E.fits(b.r, me.race)).map(b => b.n)), after = before.length && before.length < 3 ? 'comes after ' + before.join(' and ') : '';
+        return E.cap([known && p ? `part ${p[0] + 1} of ${p[1].length} of a path` : '', after].filter(Boolean).join(', '));
+      };
+      const one = q => { const p = part.get(q.i); rows.push({ tab: 'quests', id: q.i, level: q.l, name: q.n, cost: (q.s || []).reduce((n, s) => n + (s.t || 0), 0), text: [[q.g, q.p && q.p[0] ? at(q.p[0]) : ''].filter(Boolean).join(', '), partOf(q, p)].filter(Boolean).join('  \u00b7  ') }); };
+      if (paths && !known) { ui.fill([], 'Choose your race and class at the top to see your quest paths, each whole and in order.'); return; }
       if (paths) {
         const asked = new Set(f), low = l => Math.min(...l.map(q => q.l));
         lines = lines.filter(l => l.some(q => asked.has(q))).sort(E.by(low, l => l[0].n));
         for (const l of lines) { const a = low(l), b = Math.max(...l.map(q => q.l)); rows.push({ heading: `Path: ${l[0].n}  \u00b7  ${a === b ? 'level ' + a : `levels ${a} to ${b}`}  \u00b7  ${l.length} quests in order` }); l.forEach(one); }
-        ui.fill(rows, lines.length ? `${num(lines.length)} quest path${lines.length === 1 ? '' : 's'}${yours()}.${me.cls < 0 || me.race < 0 ? ' Choose your race and class at the top to see only your own.' : ''}` : 'No quest path fits this. \u201cBy level\u201d lists single quests too.'); return;
+        ui.fill(rows, lines.length ? `${num(lines.length)} quest path${lines.length === 1 ? '' : 's'}${yours()}.` : 'No quest path fits this. \u201cBy level\u201d lists single quests too.'); return;
       }
       if (w.length) {
         const found = ['In the quest\u2019s name', 'By who is in it', 'By what it needs or gives', 'In what is said'], ranks = f.map(q => Q.rank(q, w)), many = new Set(ranks).size > 1;
@@ -260,9 +268,8 @@
       }
     });
     function fill() {
-      const w = E.words(text.value), max = parseInt(upTo.value, 10) || 99;
-      const f = S.spells.filter(s => s.l <= max && E.fits(s.c, me.cls) && w.every(x => E.plain(s.n + ' ' + s.t).includes(x))).sort(E.by(s => w.every(x => E.plain(s.n).includes(x)) ? 0 : 1, s => s.l, s => s.n));
-      ui.fill(f.map(s => ({ tab: 'spells', id: s.i, level: s.l, name: s.n, text: ways(s) || M.spells.get(s.i).text })), f.length ? `${num(f.length)} spells${me.cls < 0 ? '' : ` for a ${E.Classes[me.cls]}`}` : 'No spells found. Try fewer words.');
+      const f = M.spellSearch(text.value, me.cls, me.race, 1, parseInt(upTo.value, 10) || 60).map(e => e.row);
+      ui.fill(f.map(s => ({ tab: 'spells', id: s.i, level: s.l, name: s.n, text: ways(s) || M.spells.get(s.i).text })), f.length ? `${num(f.length)} spell${f.length === 1 ? '' : 's'}${yours()}` : 'No spells found. Try fewer words.');
     }
     fill(); return ui;
   }

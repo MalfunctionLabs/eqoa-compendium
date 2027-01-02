@@ -202,6 +202,8 @@
         e.words = [e.name, e.text, e.story || '', e.adds || '', s ? tags(s.t) : '', ...(s ? s.q || [] : e.quests).map(quest), ...(s ? (s.v || []).flatMap(v => v[1].map(p => people[p])) : []), ...(s ? (s.f || []).map(p => people[p]) : []),
           ...e.linked.map(l => l.name), ...(e.takes || []).map(t => t.name), ways, e.mastery ? Kinds[e.kind] : '', ...(e.classes === AllClasses ? [] : E.Classes.filter((_, c) => this.fits(e, c, -1))), ...(e.races === AllRaces ? [] : inMask(E.Races, e.races))].join(' ').toLowerCase();
       }
+      const seen = new Set();
+      this.spellList = all.filter(e => !e.mastery).sort(sort(e => e.level, e => e.name)).filter(e => { const k = [e.name, e.level, e.text, e.classes, e.row.s, e.row.p].join('|'); return !seen.has(k) && seen.add(k); });
       const groups = new Map();
       for (const e of all.filter(e => e.mastery).sort(sort(e => e.level, e => e.name))) { const n = e.name.replace(/ \d+$/, ''), k = [n, e.kind, e.classes, e.races].join('|'); if (!groups.has(k)) groups.set(k, { name: n, ranks: [] }); groups.get(k).ranks.push(e); }
       this.lines = [...groups.values()].map(g => {
@@ -213,9 +215,15 @@
     /** Whether this class and race can have it. What only masteries give is for those who can have one of them. */
     fits(e, cls, race) { return E.fits(e.classes, cls) && E.fits(e.races, race) && (e.mastery || !e.linked.length || e.alone || e.linked.some(m => this.fits(m, cls, race))); }
     masterOf(e) { if (e.kind !== 4) return null; for (let i = 0; i < 20 && e.parent; i++) { const up = this.ranks.get(e.parent); if (!up || up.kind !== 4) break; e = up; } return e; }
-    /** The masteries; kind -1 for every kind. A bad spelling still finds them. */
+    /** The masteries; kind -1 for every kind. */
     search(text, cls = -1, race = -1, kind = -1, from = 1, to = 60) {
       const all = this.lines.filter(l => (kind < 0 || l.kind === kind) && l.ranks.some(r => r.level >= from && r.level <= to) && this.fits(l.first, cls, race));
+      return Masteries.match(text, all);
+    }
+    /** The spells, by level; the same one listed twice is one. */
+    spellSearch(text, cls = -1, race = -1, from = 1, to = 60) { return Masteries.match(text, this.spellList.filter(e => e.level >= from && e.level <= to && this.fits(e, cls, race))); }
+    /** Every word somewhere in it, those with it in the name first. Where nothing has them, names a letter or two away. */
+    static match(text, all) {
       const w = split(text).map(x => x.length > 4 && x.endsWith('s') && !x.endsWith('ss') ? x.slice(0, -1) : x); if (!w.length) return all;
       const found = all.filter(l => w.every(x => l.words.includes(x)));
       if (found.length) { const named = l => w.every(x => l.name.toLowerCase().includes(x)); return [...found.filter(named), ...found.filter(l => !named(l))]; }
